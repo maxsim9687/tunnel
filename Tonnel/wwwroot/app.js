@@ -1,5 +1,5 @@
 'use strict';
-/* Тоннель: общий слой интерфейса. Состояние приходит от программы (C#), темы только рисуют. */
+/* Tunnel: общий слой интерфейса. Состояние приходит от программы (C#), темы только рисуют. */
 
 const host = window.chrome && window.chrome.webview;
 const $ = (s, r = document) => r.querySelector(s);
@@ -8,7 +8,7 @@ const S = {
   status: 'off', error: null, since: 0, isAdmin: false, runMode: 'tun', mixedPort: 0,
   busy: false, pinging: false, autoNow: null, cores: {}, coreDir: '', home: null,
   settings: { theme: 'glass', mode: 'tun', selected: 'auto', bypassRu: true, autoUpdateSubs: true, updateIntervalHours: 0, updateOnStart: true, sendHwid: true },
-  servers: [], subs: [], app: { version: '', update: null, progress: null },
+  servers: [], subs: [], activeSub: '', app: { version: '', update: null, progress: null },
   stats: { up: 0, down: 0, totalUp: 0, totalDown: 0 },
   logs: [], maximized: false,
   ui: { modal: null, addText: '', confirmDel: null, tilesTab: 'now', cmd: '' },
@@ -151,7 +151,16 @@ const H = {
   },
   /** Главная подписка для карточек: первая с лимитом трафика или сроком. */
   sub() {
-    return S.subs.find(s => s.total > 0 || s.expire > 0) || S.subs.find(s => !s.manual) || S.subs[0] || null;
+    // Активная подписка: её серверы, трафик и срок показываются во всех темах.
+    return S.subs.find(s => s.id === S.activeSub) || S.subs[0] || null;
+  },
+  /** Переключатель подписок (если их больше одной). */
+  subTabs(cls = '') {
+    if (S.subs.length < 2) return '';
+    return `<div class="subtabs ${cls}" role="tablist" aria-label="Подписки" data-keep="subtabs">${S.subs.map(s => {
+      const on = s.id === (H.sub() || {}).id;
+      return `<button role="tab" aria-selected="${on}" class="${on ? 'on' : ''}" data-act="useSub" data-id="${s.id}" title="${H.esc(s.name)}">${H.esc(s.name)}</button>`;
+    }).join('')}</div>`;
   },
   subInfo(sub) {
     if (!sub) return { has: false, used: '0', total: '∞', pct: 0, days: null, left: '', until: '' };
@@ -339,11 +348,12 @@ const Modals = {
       const del = S.ui.confirmDel === s.id
         ? `<button class="danger" data-act="removeSub" data-id="${s.id}">Точно удалить?</button>`
         : `<button data-act="askDel" data-id="${s.id}">Удалить</button>`;
-      return `<div class="sub">
-        <div class="sub-t"><b>${H.esc(s.name)}</b>${s.total > 0 ? `<div class="bar"><i style="width:${i.pct}%"></i></div>` : ''}<div class="hint">${H.esc(meta)}</div>
+      const active = s.id === (H.sub() || {}).id;
+      return `<div class="sub${active ? ' on' : ''}">
+        <div class="sub-t"><div class="sub-h"><b>${H.esc(s.name)}</b>${active ? '<span class="badge">Используется</span>' : ''}</div>${s.total > 0 ? `<div class="bar"><i style="width:${i.pct}%"></i></div>` : ''}<div class="hint">${H.esc(meta)}</div>
         ${s.error ? `<div class="err">${H.esc(s.error)}</div>` : ''}
         ${s.announce ? `<div class="announce">${H.esc(s.announce)}</div>` : ''}</div>
-        <div class="sub-a">${s.manual ? '' : `<button data-act="updateSub" data-id="${s.id}" ${S.busy ? 'disabled' : ''}>Обновить</button>`}
+        <div class="sub-a">${active ? '' : `<button class="use" data-act="useSub" data-id="${s.id}">Использовать</button>`}${s.manual ? '' : `<button data-act="updateSub" data-id="${s.id}" ${S.busy ? 'disabled' : ''}>Обновить</button>`}
         ${s.support ? `<button data-act="openUrl" data-url="${H.esc(s.support)}">Поддержка</button>` : ''}
         ${s.web ? `<button data-act="openUrl" data-url="${H.esc(s.web)}">Сайт</button>` : ''}${del}</div>
       </div>`;
@@ -430,7 +440,7 @@ function updateSection() {
   const status = a.checking ? 'проверяю…' : a.progress != null ? `скачиваю ${Math.round(a.progress * 100)}%`
     : u ? `доступна версия ${u.version}` : a.error ? 'не удалось проверить' : a.checkedAt ? `последняя, проверено в ${a.checkedAt}` : '';
   return `<section><h3>Обновления</h3>
-    <div class="row-set"><div>Тоннель ${H.esc(a.version || '')}</div><div class="hint">${H.esc(status)}</div></div>
+    <div class="row-set"><div>Tunnel ${H.esc(a.version || '')}</div><div class="hint">${H.esc(status)}</div></div>
     ${a.progress != null ? `<div class="bar"><i style="width:${Math.round(a.progress * 100)}%"></i></div>` : ''}
     ${u && u.notes ? `<div class="announce">Что нового в ${H.esc(u.version)}:\n${H.esc(u.notes)}</div>` : ''}
     ${toggle('autoCheckUpdates', 'Проверять обновления автоматически', 'Раз в 6 часов на сайте vpn.maxsim.space. Установщик сверяется по контрольной сумме.')}
@@ -468,6 +478,7 @@ const ACTS = {
   updateSub: d => post('updateSub', { id: d.id }),
   updateAll: () => post('updateAll'),
   askDel: d => { S.ui.confirmDel = d.id; render(); },
+  useSub: d => { if (S.activeSub === d.id) return; S.activeSub = d.id; post('useSub', { id: d.id }); render(); },
   removeSub: d => { S.ui.confirmDel = null; post('removeSub', { id: d.id }); },
   ping: () => post('ping'),
   set: d => {
@@ -623,7 +634,7 @@ const Terminal = {
       case 'help': case '?':
         Terminal.say('connect [сервер]  подключиться', 'disconnect  отключиться', 'use <сервер|auto>  выбрать сервер',
           'mode tun|proxy  режим', 'ping  проверить пинг', 'update  обновить подписки', 'add <ссылка>  добавить подписку',
-          'theme terminal|route|glass|oled|tiles  оформление', 'subs | servers | settings  открыть окно', 'clear  очистить журнал');
+          'theme terminal|route|glass|oled|tiles  оформление', 'sub <номер|название>  выбрать подписку', 'subs | servers | settings  открыть окно', 'clear  очистить журнал');
         break;
       case 'connect': case 'c': case 'up':
         if (arg && !Terminal.use(arg)) break;
@@ -645,6 +656,13 @@ const Terminal = {
         else Terminal.say('темы: ' + Object.keys(THEMES).join(', '));
         break;
       case 'subs': ACTS.modal({ m: 'subs' }); break;
+      case 'sub': {
+        const q = arg.toLowerCase(), n = parseInt(q, 10);
+        const s = n > 0 ? S.subs[n - 1] : S.subs.find(x => x.name.toLowerCase().includes(q));
+        if (s) { ACTS.useSub({ id: s.id }); Terminal.say('подписка: ' + s.name); }
+        else Terminal.say('подписки: ' + S.subs.map((x, i) => (i + 1) + ') ' + x.name).join(', '));
+        break;
+      }
       case 'servers': ACTS.modal({ m: 'servers' }); break;
       case 'settings': ACTS.modal({ m: 'settings' }); break;
       case 'clear': { S.logs = []; const l = document.getElementById('log'); if (l) l.innerHTML = ''; break; }
@@ -676,6 +694,7 @@ const Demo = {
       case 'setting': case 'select': case 'mode': render(); break;
       case 'addSub': toast('В просмотре без программы подписки не загружаются.', 'error'); break;
       case 'paste': onHost({ type: 'clipboard', text: '' }); break;
+      case 'useSub': S.activeSub = m.id; S.servers = m.id === 'demo' ? Demo.all : Demo.all.slice(0, m.id === 'work' ? 3 : 1); S.settings.selected = 'auto'; render(); break;
     }
   },
   fill() {
@@ -693,11 +712,15 @@ const Demo = {
         sv('f', 'USA 🇺🇸', 'US', 'США', -74, 40.71, 'VLESS · XHTTP · Reality', 112, { xray: true }),
         sv('g', '🤖 AI', '', 'Япония', 139.69, 35.69, 'Shadowsocks', 186),
       ],
-      subs: [{ id: 'demo', name: 'Моя подписка', url: 'https://sub.example.org/s/demo', manual: false, used: 40.2e9, total: 107.4e9, expire: Math.floor(Date.now() / 1000) + 28 * 86400, updatedAt: Date.now() - 12 * 60000, nextAt: Date.now() + 11.8 * 3600000, count: 7, error: null }],
+      subs: [{ id: 'demo', name: 'Durev VPN', url: 'https://sub.example.org/s/demo', manual: false, used: 40.2e9, total: 107.4e9, expire: Math.floor(Date.now() / 1000) + 28 * 86400, updatedAt: Date.now() - 12 * 60000, nextAt: Date.now() + 11.8 * 3600000, count: 7, error: null },
+        { id: 'work', name: 'Рабочий VPN', url: 'https://sub.example.net/s/w', manual: false, used: 3.1e9, total: 53.6e9, expire: Math.floor(Date.now() / 1000) + 9 * 86400, updatedAt: Date.now() - 50 * 60000, nextAt: Date.now() + 3600000, count: 3, error: null },
+        { id: 'manual', name: 'Мои ключи', url: '', manual: true, used: 0, total: 0, expire: 0, updatedAt: Date.now(), count: 1, error: null }],
       stats: { up: 1.575e6, down: 6.025e6, totalUp: 214e6, totalDown: 1.82e9 },
     });
     S.settings.selected = 'a';
-    S.logs = ['14:02:11 подписка: загружено 7 серверов', '14:02:12 запуск: режим TUN, серверов 7, через Xray 1', '14:02:13 inbound/tun[tun-in]: started at Tonnel', '14:02:13 outbound/vless[a]: connected', '14:09:40 WARN outbound/socks[f]: timeout'];
+    S.activeSub = 'demo';
+    Demo.all = S.servers.slice();
+    S.logs = ['14:02:11 подписка: загружено 7 серверов', '14:02:12 запуск: режим TUN, серверов 7, через Xray 1', '14:02:13 inbound/tun[tun-in]: started at Tunnel', '14:02:13 outbound/vless[a]: connected', '14:09:40 WARN outbound/socks[f]: timeout'];
     render();
   },
 };

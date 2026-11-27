@@ -112,7 +112,7 @@ public sealed class App : Application
                 if (!_trayHintShown && _tray != null)
                 {
                     _trayHintShown = true;
-                    _tray.ShowBalloonTip(3000, "Тоннель работает в фоне", "Значок у часов: щелчок открывает окно, правый щелчок — меню.", Forms.ToolTipIcon.Info);
+                    _tray.ShowBalloonTip(3000, "Tunnel работает в фоне", "Значок у часов: щелчок открывает окно, правый щелчок — меню.", Forms.ToolTipIcon.Info);
                 }
             }
             else QuitApp();
@@ -207,11 +207,11 @@ public sealed class App : Application
 
     void CreateTray()
     {
-        _tray = new Forms.NotifyIcon { Icon = TrayIcons.Get(false), Text = "Тоннель: отключено", Visible = true };
+        _tray = new Forms.NotifyIcon { Icon = TrayIcons.Get(false), Text = "Tunnel: отключено", Visible = true };
         var menu = new Forms.ContextMenuStrip();
         _toggleItem = new Forms.ToolStripMenuItem("Подключить", null, (_, _) => _ = _c.IsActive ? _c.Disconnect() : _c.Connect());
         menu.Items.Add(_toggleItem);
-        menu.Items.Add("Открыть Тоннель", null, (_, _) => ShowMain());
+        menu.Items.Add("Открыть Tunnel", null, (_, _) => ShowMain());
         menu.Items.Add(new Forms.ToolStripSeparator());
         menu.Items.Add("Выход", null, (_, _) => QuitApp());
         _tray.ContextMenuStrip = menu;
@@ -222,7 +222,7 @@ public sealed class App : Application
     {
         if (_tray == null) return;
         _tray.Icon = TrayIcons.Get(on);
-        _tray.Text = on ? "Тоннель: подключено" : "Тоннель: отключено";
+        _tray.Text = on ? "Tunnel: подключено" : "Tunnel: отключено";
         if (_toggleItem != null) _toggleItem.Text = on ? "Отключить" : "Подключить";
     }
 
@@ -280,7 +280,7 @@ public sealed class MainWindow : Window
     public MainWindow(Settings settings)
     {
         _settings = settings;
-        Title = "Тоннель";
+        Title = "Tunnel";
         MinWidth = 880;
         MinHeight = 580;
         Width = Math.Max(MinWidth, settings.WinWidth ?? 1040);
@@ -361,7 +361,7 @@ public sealed class MainWindow : Window
         catch (Exception ex)
         {
             MessageBox.Show("Не удалось запустить встроенный браузер WebView2. Установите «Microsoft Edge WebView2 Runtime» с сайта Microsoft.\n\n" + ex.Message,
-                "Тоннель", MessageBoxButton.OK, MessageBoxImage.Error);
+                "Tunnel", MessageBoxButton.OK, MessageBoxImage.Error);
             return;
         }
         var core = _web.CoreWebView2;

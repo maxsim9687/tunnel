@@ -186,7 +186,7 @@ Console.WriteLine($"конфиги записаны в {outDir}");
             var ua = ctx.Request.UserAgent ?? "";
             seenHwid ??= ctx.Request.Headers["x-hwid"];
             string body;
-            if (ctx.Request.Url!.AbsolutePath.StartsWith("/html") && ua.StartsWith("Tonnel"))
+            if (ctx.Request.Url!.AbsolutePath.StartsWith("/html") && ua.StartsWith("Tunnel"))
             {
                 body = "<!doctype html><html><body>Откройте ссылку в приложении</body></html>";
                 ctx.Response.ContentType = "text/html";

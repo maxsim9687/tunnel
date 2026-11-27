@@ -118,7 +118,7 @@ public sealed class CoreRunner
         p.Dispose();
     }
 
-    /// <summary>Job-объект: если «Тоннель» упадёт, Windows сама завершит ядро и уберёт TUN.</summary>
+    /// <summary>Job-объект: если Tunnel упадёт, Windows сама завершит ядро и уберёт TUN.</summary>
     static class Job
     {
         static readonly IntPtr Handle = Create();

@@ -22,7 +22,7 @@ public static class Updater
         Timeout = TimeSpan.FromMinutes(20),
     };
 
-    static Updater() => Http.DefaultRequestHeaders.UserAgent.ParseAdd("Tonnel-Windows/" + Current.ToString(3));
+    static Updater() => Http.DefaultRequestHeaders.UserAgent.ParseAdd("Tunnel-Windows/" + Current.ToString(3));
 
     public static Version Current
     {
@@ -67,7 +67,7 @@ public static class Updater
     public static async Task<string> Download(UpdateInfo u, Action<double> progress, CancellationToken ct)
     {
         Directory.CreateDirectory(Dir);
-        var file = Path.Combine(Dir, $"TonnelSetup-{u.Version}.exe");
+        var file = Path.Combine(Dir, $"TunnelSetup-{u.Version}.exe");
         var part = file + ".part";
         using (var resp = await Http.GetAsync(u.Url, HttpCompletionOption.ResponseHeadersRead, ct))
         {

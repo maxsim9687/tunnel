@@ -1,12 +1,12 @@
 {
-    "version":  "0.1.1",
+    "version":  "0.2.0",
     "date":  "2026-11-27",
-    "notes":  "Исправлен таймер подключения: в теме OLED он теперь идёт по секундам, во всех темах время не сбрасывается.",
+    "notes":  "Новое имя — Tunnel. Несколько подписок: у каждой свои серверы, трафик и срок, переключение в любой теме. Исправлен таймер.",
     "windows":  {
                     "setup":  {
-                                  "url":  "https://vpn.maxsim.space/download/TonnelSetup-0.1.1.exe",
-                                  "size":  88067290,
-                                  "sha256":  "fb862e490e971b298947da849aa0b353e867778036c35750e3b297d2cb1f655e"
+                                  "url":  "https://vpn.maxsim.space/download/TunnelSetup-0.2.0.exe",
+                                  "size":  88073865,
+                                  "sha256":  "e8708b2163963c9dbecd447c1a1c1fb9a8c027170f09a272cc755333a1be8a3b"
                               }
                 }
 }

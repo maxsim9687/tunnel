@@ -9,7 +9,7 @@ namespace Tonnel.Core;
 /// <summary>Загрузка подписки по ссылке и разбор её содержимого.</summary>
 public static class Subscriptions
 {
-    public const string UserAgent = "Tonnel/0.1";
+    public const string UserAgent = "Tunnel/0.2";
 
     static readonly HttpClient Http = new(new SocketsHttpHandler
     {

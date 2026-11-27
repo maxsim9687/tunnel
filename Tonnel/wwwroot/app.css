@@ -165,3 +165,22 @@ button:active:not(:disabled):not(.pin) { transform: scale(.97); }
 .upd .x { width: 32px; padding: 0; display: flex; align-items: center; justify-content: center; color: var(--m-mut); }
 .upd .bar { flex-basis: 100%; height: 5px; border-radius: 3px; background: var(--m-line); overflow: hidden; margin-right: 6px; }
 .upd .bar i { display: block; height: 100%; background: var(--m-acc); transition: width .3s; }
+
+/* ---- Переключатель подписок ---- */
+.subtabs { display: flex; gap: 6px; overflow-x: auto; flex-wrap: nowrap; padding: 2px 2px 6px; flex-shrink: 0; scrollbar-width: none; }
+.subtabs::-webkit-scrollbar { display: none; }
+.subtabs button { flex-shrink: 0; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; height: 30px; padding: 0 12px;
+  border-radius: 15px; font-size: 12.5px; font-weight: 600; border: 1px solid rgba(128, 128, 128, .28); opacity: .75; }
+.subtabs button:hover { opacity: 1; }
+.subtabs button.on { opacity: 1; }
+.t-glass .subtabs button { background: rgba(255, 255, 255, .45); border-color: rgba(255, 255, 255, .8); color: #14161c; }
+.t-glass .subtabs button.on { background: #14161c; color: #fff; border-color: #14161c; }
+.t-glass .col .subtabs { padding: 2px 4px 8px; }
+.t-route .subtabs button { background: #111830; border-color: #26315a; color: #c3ccef; }
+.t-route .subtabs button.on { background: #8ab4ff; color: #0b1020; border-color: #8ab4ff; }
+.t-terminal .tr.ts { color: #a88c4f; }
+.t-terminal .tr.ts.on { color: #ffb000; }
+.md .sub.on { border-color: var(--m-acc); box-shadow: inset 0 0 0 1px var(--m-acc); }
+.md .sub-h { display: flex; align-items: center; gap: 10px; justify-content: space-between; }
+.md .badge { font-size: 11.5px; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: var(--m-acc); color: var(--m-acc-fg); white-space: nowrap; }
+.md .sub-a .use { background: var(--m-acc) !important; color: var(--m-acc-fg) !important; border-color: var(--m-acc) !important; }

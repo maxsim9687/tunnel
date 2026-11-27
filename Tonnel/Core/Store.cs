@@ -4,8 +4,10 @@ namespace Tonnel.Core;
 
 public static class AppPaths
 {
-    public static readonly string Data =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Tonnel");
+    // Папка данных осталась «Tonnel» со времён старого имени — так у пользователей сохраняются подписки.
+    // TUNNEL_DATA — отдельная папка для проверок, чтобы не трогать настоящие данные.
+    public static readonly string Data = Environment.GetEnvironmentVariable("TUNNEL_DATA") is { Length: > 0 } d ? d
+        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Tonnel");
     public static readonly string Work = Path.Combine(Data, "work");
     public static readonly string Config = Path.Combine(Work, "config.json");
     public static readonly string StateFile = Path.Combine(Data, "state.json");

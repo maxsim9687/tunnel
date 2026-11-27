@@ -1,5 +1,5 @@
 ﻿# Скачивает ядра sing-box и Xray с их официальных страниц релизов на GitHub
-# и кладёт sing-box.exe и xray.exe в папку ядер «Тоннеля».
+# и кладёт sing-box.exe и xray.exe в папку ядер Tunnel.
 #   powershell -ExecutionPolicy Bypass -File scripts\get-cores.ps1
 #   powershell -ExecutionPolicy Bypass -File scripts\get-cores.ps1 -Dest ..\Tonnel\core   (положить рядом с программой)
 param(

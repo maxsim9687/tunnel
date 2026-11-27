@@ -170,6 +170,7 @@ public sealed class Controller
             case "updateSub": _ = UpdateSub(Str("id")); break;
             case "updateAll": _ = UpdateAll(false); break;
             case "removeSub": RemoveSub(Str("id")); break;
+            case "useSub": _ = UseSub(Str("id")); break;
             case "ping": _ = PingAll(); break;
             case "setting":
                 if (m.TryGetProperty("value", out var val)) _ = SetSetting(Str("key"), val);
@@ -207,6 +208,49 @@ public sealed class Controller
 
     IEnumerable<Server> AllServers() => State.Subs.SelectMany(s => s.Servers);
 
+    // ---------- несколько подписок ----------
+
+    /// <summary>Подписка, которой пользуются сейчас; если выбранной нет — первая.</summary>
+    Subscription? ActiveSub()
+    {
+        var s = State.Subs.FirstOrDefault(x => x.Id == State.Settings.ActiveSub) ?? State.Subs.FirstOrDefault();
+        if (s != null && State.Settings.ActiveSub != s.Id) State.Settings.ActiveSub = s.Id;
+        return s;
+    }
+
+    IEnumerable<Server> ActiveServers() => ActiveSub()?.Servers ?? Enumerable.Empty<Server>();
+
+    /// <summary>Выбранный сервер, проверенный на принадлежность активной подписке.</summary>
+    string SelectedFor(Subscription? sub, string? tag) =>
+        tag != null && tag != "auto" && sub != null && sub.Servers.Any(s => s.Tag == tag) ? tag : "auto";
+
+    /// <summary>Переключение подписки: у каждой свои серверы, трафик и срок. Подключение переносится на неё.</summary>
+    async Task UseSub(string? id)
+    {
+        var next = State.Subs.FirstOrDefault(s => s.Id == id);
+        var cur = ActiveSub();
+        if (next == null || next == cur) { PushState(); return; }
+        var st = State.Settings;
+        if (cur != null) st.SelectedBySub[cur.Id] = st.Selected;
+        st.ActiveSub = next.Id;
+        st.Selected = SelectedFor(next, st.SelectedBySub.GetValueOrDefault(next.Id));
+        _autoNow = null;
+        Store.Save(State);
+        Log($"подписка: {next.Name}");
+        if (IsActive)
+        {
+            Toast($"Переключаюсь на «{next.Name}»…");
+            await Disconnect();
+            await Connect();
+        }
+        else
+        {
+            Toast($"Подписка «{next.Name}»: серверов {next.Servers.Count}.", "ok");
+            PushState();
+        }
+        _ = PingAll();
+    }
+
     string? Unusable(Server s, bool xrayFound) =>
         s.Unsupported ?? (s.XrayJson != null && !xrayFound ? "Нужно ядро Xray (xray.exe в папке core)" : null)
         ?? (s.XrayJson == null && s.OutboundJson.Length == 0 ? "Неизвестный формат сервера" : null);
@@ -224,11 +268,13 @@ public sealed class Controller
                 return;
             }
             var xrayExe = CoreRunner.FindCore("xray.exe");
-            var servers = AllServers().Where(s => Unusable(s, xrayExe != null) == null).ToList();
+            var active = ActiveSub();
+            var servers = ActiveServers().Where(s => Unusable(s, xrayExe != null) == null).ToList();
             if (servers.Count == 0)
             {
-                Fail("noServers", AllServers().Any()
+                Fail("noServers", ActiveServers().Any()
                     ? "Ни один сервер не подходит: для этой подписки нужно ядро Xray. Запустите scripts\\get-cores.ps1."
+                    : active != null ? $"В подписке «{active.Name}» нет серверов. Обновите её или выберите другую."
                     : "Сначала добавьте подписку: ссылку выдаёт Telegram-бот.");
                 return;
             }
@@ -417,7 +463,10 @@ public sealed class Controller
 
     async Task Select(string tag)
     {
+        var sub = ActiveSub();
+        tag = SelectedFor(sub, tag);
         State.Settings.Selected = tag;
+        if (sub != null) State.Settings.SelectedBySub[sub.Id] = tag;
         Store.Save(State);
         if (_status == "on" && _api != null)
         {
@@ -496,7 +545,13 @@ public sealed class Controller
             {
                 var existing = State.Subs.FirstOrDefault(s => string.Equals(s.Url, text, StringComparison.OrdinalIgnoreCase));
                 var sub = await Subscriptions.Fetch(text, existing, State.Settings.SendHwid);
-                if (existing == null) State.Subs.Add(sub);
+                if (existing == null)
+                {
+                    State.Subs.Add(sub);
+                    // Новую подписку сразу показываем, если не подключены (иначе не рвём связь).
+                    if (!IsActive || State.Subs.Count == 1) { State.Settings.ActiveSub = sub.Id; State.Settings.Selected = "auto"; }
+                    else Toast($"«{sub.Name}» добавлена. Переключиться на неё можно в списке подписок.");
+                }
                 Toast($"Подписка «{sub.Name}» {(existing == null ? "добавлена" : "обновлена")}: серверов {sub.Servers.Count}.", "ok");
             }
             else
@@ -509,6 +564,7 @@ public sealed class Controller
                 {
                     manual = new Subscription { Id = "manual", Name = "Мои ключи", UpdatedAt = DateTime.UtcNow };
                     State.Subs.Add(manual);
+                    if (!IsActive || State.Subs.Count == 1) { State.Settings.ActiveSub = manual.Id; State.Settings.Selected = "auto"; }
                 }
                 foreach (var s in servers) s.SubId = manual.Id;
                 manual.Servers.AddRange(servers.Where(n => manual.Servers.All(o => o.Tag != n.Tag)));
@@ -599,11 +655,27 @@ public sealed class Controller
     {
         var sub = State.Subs.FirstOrDefault(s => s.Id == id);
         if (sub == null) return;
+        bool wasActive = ActiveSub() == sub;
         State.Subs.Remove(sub);
-        if (sub.Servers.Any(s => s.Tag == State.Settings.Selected)) State.Settings.Selected = "auto";
+        State.Settings.SelectedBySub.Remove(sub.Id);
+        if (wasActive)
+        {
+            var next = State.Subs.FirstOrDefault();
+            State.Settings.ActiveSub = next?.Id ?? "";
+            State.Settings.Selected = SelectedFor(next, next == null ? null : State.Settings.SelectedBySub.GetValueOrDefault(next.Id));
+        }
         Store.Save(State);
         Toast($"«{sub.Name}» удалена.");
-        PushState();
+        // Удалили подписку, через которую подключены, — переходим на следующую или отключаемся.
+        if (wasActive && IsActive)
+        {
+            _ = Task.Run(async () =>
+            {
+                await Disconnect();
+                if (State.Subs.Count > 0) await Connect();
+            });
+        }
+        else PushState();
     }
 
     // ---------- пинг и статистика ----------
@@ -611,7 +683,7 @@ public sealed class Controller
     async Task PingAll()
     {
         if (_pinging) return;
-        var servers = AllServers().ToList();
+        var servers = ActiveServers().ToList();
         if (servers.Count == 0) return;
         _pinging = true;
         PushState();
@@ -751,7 +823,8 @@ public sealed class Controller
             },
             settings = State.Settings,
             home = home == null ? null : new { cc = home.Code, name = home.Name, lon = home.Lon, lat = home.Lat },
-            servers = AllServers().Select(s =>
+            activeSub = ActiveSub()?.Id ?? "",
+            servers = ActiveServers().Select(s =>
             {
                 var c = Countries.Get(s.Country);
                 return new

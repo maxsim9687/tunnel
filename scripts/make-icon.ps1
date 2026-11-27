@@ -1,4 +1,4 @@
-﻿# Рисует значок «Тоннеля» (две арки) и сохраняет Tonnel\Assets\tonnel.ico с размерами 16–256.
+﻿# Рисует значок Tunnel (две арки) и сохраняет Tonnel\Assets\tonnel.ico с размерами 16–256.
 Add-Type -AssemblyName System.Drawing
 $out = Join-Path $PSScriptRoot '..\Tonnel\Assets\tonnel.ico'
 New-Item -ItemType Directory -Force (Split-Path $out) | Out-Null

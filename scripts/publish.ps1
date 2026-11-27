@@ -25,7 +25,7 @@ $iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\I
     Where-Object { Test-Path $_ } | Select-Object -First 1
 if ($iscc) {
     & $iscc "/DAppVersion=$Version" (Join-Path $root 'installer.iss')
-    Write-Host "Установщик: $(Join-Path $root 'dist\TonnelSetup.exe')"
+    Write-Host "Установщик: $(Join-Path $root 'dist\TunnelSetup.exe')"
 } else {
-    Write-Host "Inno Setup 6 не найден: готовая программа лежит в $publish (запускать Tonnel.exe)."
+    Write-Host "Inno Setup 6 не найден: готовая программа лежит в $publish (запускать Tunnel.exe)."
 }

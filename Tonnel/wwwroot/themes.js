@@ -1,5 +1,5 @@
 'use strict';
-/* Пять тем «Тоннеля». Каждая получает состояние S и помощники H и возвращает разметку окна. */
+/* Пять тем Tunnel. Каждая получает состояние S и помощники H и возвращает разметку окна. */
 
 const TERM = { stick: true };
 document.addEventListener('scroll', e => {
@@ -37,7 +37,7 @@ const THEMES = {
       const logs = S.logs.slice(-300).map(l => `<div class="${termLogClass(l)}">${H.esc(l)}</div>`).join('');
       const active = S.status === 'on' || S.status === 'connecting';
       return `<div class="win">
-        <div class="tb" data-drag><span class="brand">tonnel@windows ~ /core</span>
+        <div class="tb" data-drag><span class="brand">tunnel@windows ~ /core</span>
           <span class="tb-r"><button class="tl" data-act="modal" data-m="settings">[F9] настройки</button>${H.wc()}</span></div>
         ${H.banner()}
         <div class="grid">
@@ -51,8 +51,9 @@ const THEMES = {
               <span class="dim">правила</span><span>${st.bypassRu ? 'рф напрямую' : 'всё через vpn'}</span>
               <span class="dim">↓ / ↑</span><span><span data-bind="down"></span> / <span data-bind="up"></span></span>
               <span class="dim">трафик</span><span>${si.has ? `${si.used} / ${si.total} ГБ` : '—'}</span>
-              <span class="dim">подписка</span><span>${si.has ? (si.days != null ? `ещё ${si.days} дн.` : 'бессрочно') : 'нет'}</span>
+              <span class="dim">подписка</span><span class="ell">${si.has ? H.esc(si.name) + ' · ' + (si.days != null ? `ещё ${si.days} дн.` : 'бессрочно') : 'нет'}</span>
             </div>
+            ${S.subs.length > 1 ? `<div><div class="dim">// подписки · sub <номер></div>${S.subs.map((s, i) => `<button class="tr ts${s.id === (H.sub() || {}).id ? ' on' : ''}" data-act="useSub" data-id="${s.id}"><span class="ell">${s.id === (H.sub() || {}).id ? '[*]' : '[ ]'} ${i + 1}) ${H.esc(s.name)}</span><span></span><span class="tp">${s.count}</span></button>`).join('')}</div>` : ''}
             <div class="dim">// серверы ${S.pinging ? '· пинг…' : '· [F4] пинг'}</div>
             <div class="list" data-keep="tlist">${rows}</div>
             <div class="btns">
@@ -117,7 +118,7 @@ const THEMES = {
       const active = S.status === 'on' || S.status === 'connecting';
       return `<div class="win">
         <div class="map" aria-hidden="false">${arc}${home}${pins}</div>
-        <div class="tb" data-drag><span class="brand">${H.icon('logo', 18)}Тоннель</span>${H.wc()}</div>
+        <div class="tb" data-drag><span class="brand">${H.icon('logo', 18)}Tunnel</span>${H.wc()}</div>
         ${H.banner()}
         <div class="chips" data-keep="chips">${chips}</div>
         ${H.empty() ? `<div class="pane empty"><b>Добавьте подписку</b><p>Ссылку на подписку выдаёт Telegram-бот после оплаты. Скопируйте её и нажмите Ctrl+V прямо здесь.</p><button class="cta" data-act="modal" data-m="subs">${H.icon('plus', 16)}Добавить подписку</button></div>` : ''}
@@ -133,6 +134,7 @@ const THEMES = {
           </div>
         </div>
         <div class="pane right">
+          ${H.subTabs()}
           <div class="rowb"><b class="ell">${si.has ? H.esc(si.name) : 'Нет подписки'}</b><span class="mut">${si.has ? 'до ' + H.esc(si.until) : ''}</span></div>
           ${si.has && si.total !== '∞' ? `<div class="bar"><i style="width:${si.pct}%"></i></div>` : ''}
           <div class="mut">${si.has ? `${si.used} из ${si.total} ГБ · серверов ${S.servers.length}` : 'Добавьте ссылку из бота'}</div>
@@ -158,11 +160,12 @@ const THEMES = {
         `<button class="li${st.selected === s.tag ? ' on' : ''}" data-act="select" data-tag="${s.tag}" ${s.unsupported ? 'disabled' : ''} title="${H.esc(s.unsupported || s.proto || '')}">
           ${H.flag(s)}<span class="nm"><span class="ell">${H.title(s)}</span>${H.parts(s).label ? `<small class="ell">${H.esc(H.parts(s).label)}</small>` : ''}</span><span class="mut">${s.tag === 'auto' ? '' : H.ping(s.ping)}</span></button>`).join('');
       return `<div class="win">
-        <div class="tb" data-drag><span class="brand">${H.icon('logo', 18)}Тоннель</span>${H.wc()}</div>
+        <div class="tb" data-drag><span class="brand">${H.icon('logo', 18)}Tunnel</span>${H.wc()}</div>
         ${H.banner()}
         <div class="g">
           <div class="gl col">
-            <div class="col-h"><span class="mut">${si.has ? H.esc(si.name) : 'Серверы'} · ${S.servers.length}</span>
+            ${H.subTabs()}
+            <div class="col-h"><span class="mut">${S.subs.length > 1 ? 'Серверы' : (si.has ? H.esc(si.name) : 'Серверы')} · ${S.servers.length}</span>
               <button class="ib" data-act="ping" aria-label="Проверить пинг" ${S.pinging ? 'disabled' : ''}>${H.icon('ref', 16)}</button></div>
             <div class="list" data-keep="glist">${list}</div>
           </div>
@@ -201,7 +204,7 @@ const THEMES = {
       const pct = si.has && si.total !== '∞' ? si.pct : 100;
       const off = active ? C * (1 - pct / 100) : C;
       return `<div class="win">
-        <div class="tb" data-drag><span class="brand">ТОННЕЛЬ</span>${H.wc()}</div>
+        <div class="tb" data-drag><span class="brand">TUNNEL</span>${H.wc()}</div>
         ${H.banner()}
         <div class="g">
           <div class="side">
@@ -216,7 +219,7 @@ const THEMES = {
           </button>
           <div class="side r">
             <div class="blk"><div class="lab">РЕЖИМ</div><div class="lnks"><button class="lnk${st.mode === 'tun' ? ' on' : ''}" data-act="mode" data-mode="tun">TUN</button><button class="lnk${st.mode === 'proxy' ? ' on' : ''}" data-act="mode" data-mode="proxy">Прокси</button></div></div>
-            <div class="blk"><div class="lab">ПОДПИСКА</div><div class="v">${si.has ? (si.days != null ? si.days + ' дн.' : 'бессрочно') : 'нет'}</div><div class="mut">${si.has ? (si.days != null ? 'до ' + H.esc(si.until) : H.esc(si.name)) : ''}</div></div>
+            <button class="blk" data-act="modal" data-m="subs"><div class="lab">ПОДПИСКА${S.subs.length > 1 ? ' · ' + (S.subs.findIndex(s => s.id === (H.sub() || {}).id) + 1) + '/' + S.subs.length : ''}</div><div class="v ell">${si.has ? H.esc(si.name) : 'нет'}</div><div class="mut">${si.has ? (si.days != null ? si.days + ' дн. · до ' + H.esc(si.until) : 'бессрочно') + (si.total !== '∞' ? ' · ' + si.left : '') : 'добавить подписку'}</div></button>
           </div>
         </div>
         <nav class="foot" aria-label="Разделы"><button data-act="modal" data-m="servers">серверы</button><button data-act="modal" data-m="subs">подписки</button><button data-act="modal" data-m="settings">настройки</button></nav>
@@ -240,7 +243,7 @@ const THEMES = {
             <span><b class="tb2">${H.empty() ? 'подписка' : { on: 'включено', connecting: 'подключение', error: 'ошибка', off: 'выключено' }[S.status]}</b>${H.esc(H.empty() ? 'добавьте ссылку из бота' : cur.name)}${active ? ' · <span data-bind="uptime"></span>' : ''}</span></button>
           <div class="tile c-magenta"><span>загрузка</span><b data-bind="downN"></b></div>
           <div class="tile c-crimson"><span>отдача</span><b data-bind="upN"></b></div>
-          <div class="tile w2 c-orange"><span>трафик</span><b>${si.has ? `${si.used} / ${si.total} ГБ` : '—'}</b></div>
+          <div class="tile w2 c-orange"><span class="ell">трафик${S.subs.length > 1 && si.has ? ' · ' + H.esc(si.name) : ''}</span><b>${si.has ? `${si.used} / ${si.total} ГБ` : '—'}</b></div>
           <div class="tile c-violet"><span>пинг</span><b>${H.ping(cur.ping)}</b></div>
           <div class="tile c-amber"><span>осталось</span><b>${si.has ? (si.days != null ? si.days + ' дн' : '∞') : '—'}</b></div>
           <button class="tile c-cyan${st.mode === 'tun' ? ' sel' : ''}" data-act="mode" data-mode="tun"><span>режим${st.mode === 'tun' ? ' · вкл' : ''}</span><b>TUN</b></button>
@@ -257,16 +260,17 @@ const THEMES = {
       } else {
         body = `<div class="tiles">${S.subs.map((s, i) => {
           const x = H.subInfo(s);
-          return `<button class="tile w2" style="background:${colors[(i + 3) % colors.length]}" data-act="modal" data-m="subs">
-            <span class="ell">${H.esc(s.name)}</span><b>${s.total > 0 ? `${x.used} / ${x.total}` : s.count}</b><span class="sm">${s.total > 0 ? 'ГБ · ' : 'серверов · '}${x.days != null ? 'ещё ' + x.days + ' дн.' : 'бессрочно'}</span></button>`;
+          const on = s.id === (H.sub() || {}).id;
+          return `<button class="tile w2${on ? ' sel' : ''}" style="background:${colors[(i + 3) % colors.length]}" data-act="useSub" data-id="${s.id}" title="${on ? 'Используется' : 'Использовать эту подписку'}">
+            <span class="ell">${on ? 'используется · ' : ''}${H.esc(s.name)}</span><b>${s.total > 0 ? `${x.used} / ${x.total}` : s.count}</b><span class="sm">${s.total > 0 ? 'ГБ · ' : 'серверов · '}${x.days != null ? 'ещё ' + x.days + ' дн.' : 'бессрочно'}</span></button>`;
         }).join('')}
           <button class="tile w2 c-blue" data-act="modal" data-m="subs"><span>подписка</span><b>+ ссылка</b></button>
-          <button class="tile c-dark" data-act="updateAll" ${S.busy ? 'disabled' : ''}><span>все</span><b>${S.busy ? '…' : 'обновить'}</b></button></div>`;
+          <button class="tile w2 c-dark" data-act="updateAll" ${S.busy ? 'disabled' : ''}><span>все</span><b>${S.busy ? '…' : 'обновить'}</b></button></div>`;
       }
       return `<div class="win">
         <div class="tb" data-drag><span></span>${H.wc()}</div>
         ${H.banner()}
-        <div class="head" data-drag><h1>тоннель</h1>${pivot('now', 'сейчас')}${pivot('servers', 'серверы')}${pivot('subs', 'подписки')}</div>
+        <div class="head" data-drag><h1>tunnel</h1>${pivot('now', 'сейчас')}${pivot('servers', 'серверы')}${pivot('subs', 'подписки')}</div>
         <div class="body" data-keep="tiles">${body}</div>
       </div>`;
     },

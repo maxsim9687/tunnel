@@ -70,7 +70,7 @@ public static class ConfigBuilder
             {
                 ["type"] = "tun",
                 ["tag"] = "tun-in",
-                ["interface_name"] = "Tonnel",
+                ["interface_name"] = "Tunnel",
                 ["address"] = Arr(new[] { "172.19.0.1/30" }),
                 ["mtu"] = 9000,
                 ["auto_route"] = true,

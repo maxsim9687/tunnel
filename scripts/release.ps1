@@ -8,14 +8,14 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = Resolve-Path (Join-Path $PSScriptRoot '..')
 & (Join-Path $PSScriptRoot 'publish.ps1') -Version $Version
-$setup = Join-Path $root 'dist\TonnelSetup.exe'
+$setup = Join-Path $root 'dist\TunnelSetup.exe'
 if (-not (Test-Path $setup)) { throw 'Установщик не собран: нужен Inno Setup 6 (winget install JRSoftware.InnoSetup)' }
 
 $dl = Join-Path $root 'site\download'
 New-Item -ItemType Directory -Force $dl | Out-Null
-$named = "TonnelSetup-$Version.exe"
+$named = "TunnelSetup-$Version.exe"
 Copy-Item $setup (Join-Path $dl $named) -Force
-Copy-Item $setup (Join-Path $dl 'TonnelSetup.exe') -Force   # постоянная ссылка «скачать последнюю»
+Copy-Item $setup (Join-Path $dl 'TunnelSetup.exe') -Force   # постоянная ссылка «скачать последнюю»
 
 $file = Get-Item (Join-Path $dl $named)
 $hash = (Get-FileHash $file.FullName -Algorithm SHA256).Hash.ToLower()

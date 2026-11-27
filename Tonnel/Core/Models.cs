@@ -52,8 +52,12 @@ public sealed class Settings
     public bool AutoStart { get; set; }
     public bool AutoConnect { get; set; }
     public bool CloseToTray { get; set; } = true;
-    /// <summary>Тег выбранного сервера или "auto".</summary>
+    /// <summary>Тег выбранного сервера или "auto" (в активной подписке).</summary>
     public string Selected { get; set; } = "auto";
+    /// <summary>Подписка, которой сейчас пользуются: её серверы, трафик и срок показываются и подключаются.</summary>
+    public string ActiveSub { get; set; } = "";
+    /// <summary>Выбранный сервер отдельно для каждой подписки — при переключении он вспоминается.</summary>
+    public Dictionary<string, string> SelectedBySub { get; set; } = new();
     public int MixedPort { get; set; } = 2080;
     public string RemoteDns { get; set; } = "1.1.1.1";
     public string DirectDns { get; set; } = "77.88.8.8";

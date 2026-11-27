@@ -11,7 +11,7 @@ namespace Tonnel.Core;
 /// <summary>Всё, что касается Windows: права, автозапуск, ссылки tonnel://, порты.</summary>
 public static class Platform
 {
-    public static string ExePath => Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "Tonnel.exe");
+    public static string ExePath => Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "Tunnel.exe");
 
     public static bool IsAdmin
     {
@@ -27,17 +27,24 @@ public static class Platform
     public static void SetAutoStart(bool on)
     {
         using var k = Registry.CurrentUser.CreateSubKey(RunKey);
-        if (on) k.SetValue("Tonnel", $"\"{ExePath}\" --tray");
-        else k.DeleteValue("Tonnel", false);
+        k.DeleteValue("Tonnel", false); // запись старого имени программы
+        if (on) k.SetValue("Tunnel", $"\"{ExePath}\" --tray");
+        else k.DeleteValue("Tunnel", false);
     }
 
     /// <summary>Регистрирует ссылки вида tonnel://add/https://… для текущего пользователя.</summary>
     public static void RegisterProtocol()
     {
+        // tunnel:// — новое имя, tonnel:// — старое: обе ссылки открывают программу.
+        foreach (var scheme in new[] { "tunnel", "tonnel" }) RegisterScheme(scheme);
+    }
+
+    static void RegisterScheme(string scheme)
+    {
         try
         {
-            using var k = Registry.CurrentUser.CreateSubKey(@"Software\Classes\tonnel");
-            k.SetValue("", "URL:Тоннель");
+            using var k = Registry.CurrentUser.CreateSubKey(@"Software\Classes\" + scheme);
+            k.SetValue("", "URL:Tunnel");
             k.SetValue("URL Protocol", "");
             using var icon = k.CreateSubKey("DefaultIcon");
             icon.SetValue("", $"\"{ExePath}\",0");
@@ -91,9 +98,11 @@ public static class Platform
         arg = arg.Trim().Trim('"');
         if (arg.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || arg.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
             return arg;
-        if (!arg.StartsWith("tonnel://", StringComparison.OrdinalIgnoreCase)) return null;
+        var scheme = arg.StartsWith("tunnel://", StringComparison.OrdinalIgnoreCase) ? "tunnel://"
+            : arg.StartsWith("tonnel://", StringComparison.OrdinalIgnoreCase) ? "tonnel://" : null;
+        if (scheme == null) return null;
 
-        var rest = arg["tonnel://".Length..];
+        var rest = arg[scheme.Length..];
         int q = rest.IndexOf("url=", StringComparison.OrdinalIgnoreCase);
         if (q >= 0) rest = rest[(q + 4)..];
         else

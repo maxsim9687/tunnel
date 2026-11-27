@@ -10,14 +10,14 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
     <RootNamespace>Tonnel</RootNamespace>
-    <AssemblyName>Tonnel</AssemblyName>
-    <Product>Тоннель</Product>
-    <Description>Тоннель — VPN-клиент для Windows</Description>
-    <AssemblyTitle>Тоннель — VPN-клиент для Windows</AssemblyTitle>
+    <AssemblyName>Tunnel</AssemblyName>
+    <Product>Tunnel</Product>
+    <Description>Tunnel — VPN-клиент для Windows</Description>
+    <AssemblyTitle>Tunnel — VPN-клиент для Windows</AssemblyTitle>
     <Company>maxsim.space</Company>
     <Authors>maxsim.space</Authors>
     <Copyright>© 2026 maxsim.space</Copyright>
-    <RepositoryUrl>https://github.com/maxsim9687/tonnel</RepositoryUrl>
+    <RepositoryUrl>https://github.com/maxsim9687/tunnel</RepositoryUrl>
     <Version>0.1.0</Version>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\tonnel.ico</ApplicationIcon>
