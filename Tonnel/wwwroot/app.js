@@ -284,7 +284,13 @@ document.addEventListener('pointerdown', e => {
 /** Живые цифры (скорость, время) обновляем без перерисовки всего окна. */
 const BINDS = {
   uptime: () => H.dur(S.status === 'on' ? Date.now() - S.since : 0),
-  uptimeShort: () => H.dur(S.status === 'on' ? Date.now() - S.since : 0).slice(0, 5),
+  // Короткий таймер (OLED): до часа «мм:сс», дальше «ч:мм:сс» — чтобы было видно, что время идёт.
+  uptimeShort: () => {
+    const ms = S.status === 'on' ? Date.now() - S.since : 0;
+    const s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s / 3600);
+    const mm = String(Math.floor(s % 3600 / 60)).padStart(2, '0'), ss = String(s % 60).padStart(2, '0');
+    return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
+  },
   downN: () => H.speed(S.stats.down).n,
   downU: () => H.speed(S.stats.down).u,
   upN: () => H.speed(S.stats.up).n,
@@ -531,8 +537,11 @@ document.addEventListener('keydown', e => {
 function onHost(m) {
   switch (m.type) {
     case 'state': {
-      const ui = S.ui, logs = S.logs, stats = S.stats, maximized = S.maximized, prev = S.status;
+      const ui = S.ui, logs = S.logs, stats = S.stats, maximized = S.maximized, prev = S.status, prevSince = S.since;
       if (prev !== m.status) flash(m.status);
+      // Время подключения всегда должно быть: если программа его не прислала или прислала странное,
+      // считаем от прошлого значения или от текущего момента, а не показываем застывшие нули.
+      if (m.status === 'on' && (!m.since || m.since > Date.now() + 5000)) m.since = prev === 'on' && prevSince ? prevSince : Date.now();
       Object.assign(S, m);
       delete S.type;
       S.ui = ui; S.logs = logs; S.stats = stats; S.maximized = maximized;
