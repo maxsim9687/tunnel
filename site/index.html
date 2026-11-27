@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Тоннель — VPN-клиент для Windows</title>
+<meta name="description" content="Тоннель — VPN-клиент для Windows: подписки из Telegram-бота, VLESS Reality и XHTTP, Hysteria, WireGuard, режим TUN, пять тем оформления и автообновление.">
+<meta property="og:title" content="Тоннель — VPN-клиент для Windows">
+<meta property="og:description" content="Подписки из Telegram-бота, все популярные протоколы, режим TUN и автообновление.">
+<meta property="og:image" content="https://vpn.maxsim.space/assets/shot-glass.jpg">
+<link rel="icon" href="/favicon.ico">
+<style>
+/* Одна колонка: герой со скачиванием, галерея тем, возможности, вопросы. Цвета — из значка программы. */
+:root {
+  --bg: #101217; --bg2: #171a21; --line: #262a33; --fg: #f3f4f7; --mut: #a3a9b6; --acc: #ff8a5c; --acc2: #ffb38a;
+  --ui: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  --disp: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  --mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.6 var(--ui); }
+a { color: var(--acc2); }
+a:hover { color: #fff; }
+:focus-visible { outline: 2px solid var(--acc); outline-offset: 3px; border-radius: 6px; }
+.wrap { max-width: 1120px; margin: 0 auto; padding-left: max(20px, env(safe-area-inset-left, 0px)); padding-right: max(20px, env(safe-area-inset-right, 0px)); }
+
+header.top { position: sticky; top: 0; z-index: 10; backdrop-filter: blur(14px); background: rgba(16, 18, 23, .72); border-bottom: 1px solid rgba(255, 255, 255, .06); }
+header.top .wrap { display: flex; align-items: center; gap: 12px; height: 64px; }
+.logo { display: flex; align-items: center; gap: 10px; font: 700 18px var(--disp); color: var(--fg); text-decoration: none; }
+.logo img { width: 30px; height: 30px; }
+header nav { margin-left: auto; display: flex; gap: 22px; font-size: 14px; }
+header nav a { color: var(--mut); text-decoration: none; }
+header nav a:hover { color: var(--fg); }
+
+.hero { position: relative; overflow: hidden; padding-block: 72px 40px; }
+.hero::before { content: ""; position: absolute; inset: -20% -10% auto; height: 620px; pointer-events: none;
+  background: radial-gradient(40% 50% at 25% 40%, rgba(255, 138, 92, .22), transparent 70%), radial-gradient(35% 45% at 75% 30%, rgba(120, 170, 255, .16), transparent 70%); }
+.hero .wrap { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 48px; align-items: center; }
+.eyebrow { font: 600 13px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--acc); }
+h1 { font: 700 clamp(40px, 6vw, 64px)/1.02 var(--disp); letter-spacing: -.03em; margin: 14px 0 18px; text-wrap: balance; }
+.lead { color: var(--mut); font-size: 18px; max-width: 34ch; margin: 0 0 30px; }
+.dl { display: inline-flex; align-items: center; gap: 14px; padding: 16px 26px 16px 20px; border-radius: 16px; background: var(--acc); color: #1a0f0a;
+  font: 700 18px var(--ui); text-decoration: none; box-shadow: 0 16px 40px -14px rgba(255, 138, 92, .7); transition: transform .15s, box-shadow .2s, filter .2s; }
+.dl:hover { color: #1a0f0a; transform: translateY(-2px); filter: brightness(1.06); box-shadow: 0 22px 50px -14px rgba(255, 138, 92, .8); }
+.dl:active { transform: scale(.98); }
+.dl svg { width: 26px; height: 26px; }
+.dl small { display: block; font: 500 13px var(--ui); opacity: .75; }
+.meta { margin-top: 16px; color: var(--mut); font-size: 14px; font-variant-numeric: tabular-nums; }
+.meta b { color: var(--fg); font-weight: 600; }
+
+.shot { position: relative; border-radius: 14px; overflow: hidden; border: 1px solid rgba(255, 255, 255, .1);
+  box-shadow: 0 40px 90px -30px rgba(0, 0, 0, .8), 0 0 0 8px rgba(255, 255, 255, .03); aspect-ratio: 799 / 508; background: var(--bg2); max-width: 100%; }
+.shot img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .45s ease; }
+.shot img.on { opacity: 1; }
+.themes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; justify-content: center; }
+.themes button { font: 600 13px var(--ui); color: var(--mut); background: var(--bg2); border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px; cursor: pointer; transition: color .15s, border-color .15s, background .15s; }
+.themes button:hover { color: var(--fg); border-color: #3a3f4b; }
+.themes button[aria-pressed="true"] { color: #1a0f0a; background: var(--acc); border-color: var(--acc); }
+
+section { padding-block: 64px; }
+h2 { font: 700 clamp(28px, 4vw, 38px)/1.1 var(--disp); letter-spacing: -.02em; margin: 0 0 10px; text-wrap: balance; }
+.sub { color: var(--mut); margin: 0 0 32px; max-width: 60ch; }
+.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.card { background: var(--bg2); border: 1px solid var(--line); border-radius: 16px; padding: 22px; }
+.card h3 { margin: 0 0 6px; font: 650 17px var(--ui); }
+.card p { margin: 0; color: var(--mut); font-size: 15px; }
+.card .ic { width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; background: rgba(255, 138, 92, .12); color: var(--acc); margin-bottom: 14px; }
+.protos { display: flex; flex-wrap: wrap; gap: 8px; }
+.protos span { font: 600 13px var(--mono); padding: 7px 12px; border-radius: 8px; background: var(--bg2); border: 1px solid var(--line); color: var(--fg); }
+.protos span.x { color: var(--acc2); border-color: rgba(255, 138, 92, .35); }
+
+.steps { counter-reset: s; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.steps li { list-style: none; background: var(--bg2); border: 1px solid var(--line); border-radius: 16px; padding: 22px; color: var(--mut); }
+.steps li b { display: block; color: var(--fg); font-size: 17px; margin-bottom: 6px; }
+.steps li::before { counter-increment: s; content: counter(s); display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--acc); color: #1a0f0a; font-weight: 700; margin-bottom: 14px; }
+.steps { padding: 0; margin: 0; }
+
+details { background: var(--bg2); border: 1px solid var(--line); border-radius: 14px; padding: 0 20px; margin-bottom: 10px; }
+summary { cursor: pointer; padding: 18px 0; font-weight: 600; list-style: none; display: flex; justify-content: space-between; gap: 16px; }
+summary::after { content: "+"; color: var(--acc); font-size: 22px; line-height: 1; transition: transform .2s; }
+details[open] summary::after { transform: rotate(45deg); }
+details p { margin: 0 0 18px; color: var(--mut); max-width: 70ch; }
+code { font: 14px var(--mono); background: #0b0c10; border: 1px solid var(--line); padding: 1px 6px; border-radius: 6px; }
+
+footer { border-top: 1px solid var(--line); padding-block: 28px 40px; color: var(--mut); font-size: 14px; }
+footer .wrap { display: flex; flex-wrap: wrap; gap: 12px 24px; justify-content: space-between; }
+
+@media (max-width: 860px) {
+  .hero .wrap { grid-template-columns: minmax(0, 1fr); }
+  .grid, .steps { grid-template-columns: minmax(0, 1fr); }
+  header nav { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="logo" href="/"><img src="/assets/logo.png" alt="" width="30" height="30">Тоннель</a>
+  <nav aria-label="Разделы"><a href="#features">Возможности</a><a href="#start">Как начать</a><a href="#faq">Вопросы</a></nav>
+</div></header>
+
+<main>
+<section class="hero"><div class="wrap">
+  <div>
+    <div class="eyebrow">VPN-клиент для Windows</div>
+    <h1>Тоннель</h1>
+    <p class="lead">Вставьте ссылку на подписку из Telegram-бота и нажмите одну кнопку. Работает с VLESS Reality, XHTTP, Hysteria, WireGuard и другими протоколами.</p>
+    <a class="dl" id="dl" href="/download/TonnelSetup.exe">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M6 11l6 6 6-6M4 21h16"/></svg>
+      <span>Скачать для Windows<small id="dlmeta">Windows 10 и 11, 64 бит</small></span>
+    </a>
+    <div class="meta" id="meta">Версия <b id="ver">—</b> · <span id="size">—</span> · <span id="date">—</span></div>
+  </div>
+  <div>
+    <div class="shot" id="shot">
+      <img class="on" src="/assets/shot-glass.jpg" alt="Тоннель, тема «Жидкое стекло»: список серверов с флагами и большая кнопка подключения" data-k="glass">
+      <img src="/assets/shot-route.jpg" alt="Тема «Маршрут»: карта с дугой до сервера" data-k="route" loading="lazy">
+      <img src="/assets/shot-oled.jpg" alt="Тема OLED: кольцо трафика на чёрном фоне" data-k="oled" loading="lazy">
+      <img src="/assets/shot-terminal.jpg" alt="Тема «Терминал»: состояние ядра и журнал" data-k="terminal" loading="lazy">
+      <img src="/assets/shot-tiles.jpg" alt="Тема «Плитки»: цветные плитки со скоростью и трафиком" data-k="tiles" loading="lazy">
+    </div>
+    <div class="themes" role="group" aria-label="Темы оформления">
+      <button type="button" data-k="glass" aria-pressed="true">Жидкое стекло</button>
+      <button type="button" data-k="route" aria-pressed="false">Маршрут</button>
+      <button type="button" data-k="oled" aria-pressed="false">OLED</button>
+      <button type="button" data-k="terminal" aria-pressed="false">Терминал</button>
+      <button type="button" data-k="tiles" aria-pressed="false">Плитки</button>
+    </div>
+  </div>
+</div></section>
+
+<section id="features"><div class="wrap">
+  <h2>Всё нужное уже внутри</h2>
+  <p class="sub">Ядра sing-box и Xray и среда .NET входят в установщик. Ничего не нужно докачивать, а значит, не на чем сломаться.</p>
+  <div class="grid">
+    <div class="card"><div class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg></div>
+      <h3>Подписки из бота</h3><p>Ссылка из Telegram-бота добавляется вставкой. Видны трафик, срок, объявления провайдера, серверы обновляются сами.</p></div>
+    <div class="card"><div class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg></div>
+      <h3>Весь компьютер или браузер</h3><p>Режим TUN пускает через VPN все программы и игры. Системный прокси — браузеры и большинство приложений, без прав администратора.</p></div>
+    <div class="card"><div class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7L20 8"/><path d="M20 3v5h-5"/></svg></div>
+      <h3>Сам восстанавливает связь</h3><p>Если ядро упало, сеть пропала или компьютер проснулся, «Тоннель» переподключится сам. Настройки Windows возвращаются даже после сбоя.</p></div>
+    <div class="card"><div class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 20V11a8 8 0 0 1 16 0v9"/><path d="M8.5 20v-8a3.5 3.5 0 0 1 7 0v8"/></svg></div>
+      <h3>Российские сайты напрямую</h3><p>Госуслуги, банки и магазины в зоне .ru открываются без VPN, остальное идёт через тоннель. Включается одним переключателем.</p></div>
+    <div class="card"><div class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 4v12M6 10l6 6 6-6M4 20h16"/></svg></div>
+      <h3>Автообновление</h3><p>Новая версия скачивается прямо из программы, сверяется по контрольной сумме и ставится поверх старой.</p></div>
+    <div class="card"><div class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18"/></svg></div>
+      <h3>Пять тем</h3><p>Жидкое стекло, Маршрут с картой, OLED, Терминал и Плитки. У каждой свои кнопки окна и анимации.</p></div>
+  </div>
+  <h3 style="margin:40px 0 14px;font:650 17px var(--ui)">Протоколы</h3>
+  <div class="protos">
+    <span>VLESS Reality</span><span class="x">VLESS XHTTP</span><span>VLESS WS / gRPC</span><span>VMess</span><span>Trojan</span><span>Shadowsocks 2022</span>
+    <span>Hysteria</span><span>Hysteria2</span><span>TUIC</span><span>WireGuard</span><span>AnyTLS</span><span>SOCKS5</span><span>JSON Xray</span><span>JSON sing-box</span>
+  </div>
+</div></section>
+
+<section id="start"><div class="wrap">
+  <h2>Как начать</h2>
+  <p class="sub">Три шага, около минуты.</p>
+  <ol class="steps">
+    <li><b>Установите</b>Скачайте установщик и запустите его. Права администратора для установки не нужны.</li>
+    <li><b>Добавьте подписку</b>Скопируйте ссылку из Telegram-бота и нажмите в программе Ctrl+V.</li>
+    <li><b>Подключитесь</b>Нажмите большую кнопку или F5. Сервер можно оставить на «Авто» — выберется самый быстрый.</li>
+  </ol>
+</div></section>
+
+<section id="faq"><div class="wrap">
+  <h2>Вопросы</h2>
+  <details><summary>Windows пишет «Система Windows защитила ваш компьютер»</summary>
+    <p>Так SmartScreen реагирует на новые программы без платной цифровой подписи. Нажмите «Подробнее», затем «Выполнить в любом случае». Установщик скачивается только с этого сайта по HTTPS.</p></details>
+  <details><summary>Зачем режиму TUN права администратора</summary>
+    <p>TUN создаёт в Windows виртуальный сетевой адаптер, а это разрешено только администратору. Программа сама предложит перезапуститься с правами. Если не хочется — выберите «Системный прокси», ему права не нужны.</p></details>
+  <details><summary>Какие подписки подходят</summary>
+    <p>Любые https-ссылки из ботов и панелей (Marzban, 3x-ui, Remnawave и другие): список ключей, JSON Xray или JSON sing-box. Можно вставить и отдельные ключи <code>vless://</code>, <code>hysteria2://</code>, <code>wireguard://</code> или файл WireGuard целиком.</p></details>
+  <details><summary>Что с AmneziaWG</summary>
+    <p>«Тоннель» распознаёт конфиги AmneziaWG и честно помечает их: их маскировку понимает только клиент Amnezia.</p></details>
+  <details><summary>Где журнал, если что-то пошло не так</summary>
+    <p>В папке <code>%AppData%\Tonnel\logs</code>. Там записаны запуски, переподключения и ошибки — по нему можно разобрать любую проблему.</p></details>
+</div></section>
+</main>
+
+<footer><div class="wrap">
+  <span>Тоннель · <a href="https://maxsim.space/">maxsim.space</a></span>
+  <span id="foot-ver"></span>
+</div></footer>
+
+<script>
+// Галерея тем.
+document.querySelectorAll('.themes button').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('.themes button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  document.querySelectorAll('#shot img').forEach(i => i.classList.toggle('on', i.dataset.k === b.dataset.k));
+}));
+// Версия, размер и ссылка — из того же version.json, по которому обновляется программа.
+fetch('/version.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(v => {
+  if (!v) return;
+  const s = v.windows && v.windows.setup;
+  document.getElementById('ver').textContent = v.version;
+  if (s) {
+    document.getElementById('size').textContent = Math.round(s.size / 1048576) + ' МБ';
+    document.getElementById('dl').href = new URL(s.url).pathname;
+  }
+  if (v.date) document.getElementById('date').textContent = new Date(v.date).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' });
+  document.getElementById('foot-ver').textContent = 'Версия ' + v.version;
+}).catch(() => {});
+</script>
+</body>
+</html>

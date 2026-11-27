@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Проверка разбора ссылок и сборки конфигов без запуска программы: dotnet run, проект vpn-client\Tonnel.Check -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net9.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Tonnel\Core\Models.cs" Link="Core\Models.cs" />
+    <Compile Include="..\Tonnel\Core\Countries.cs" Link="Core\Countries.cs" />
+    <Compile Include="..\Tonnel\Core\LinkParser.cs" Link="Core\LinkParser.cs" />
+    <Compile Include="..\Tonnel\Core\Subscriptions.cs" Link="Core\Subscriptions.cs" />
+    <Compile Include="..\Tonnel\Core\ConfigBuilder.cs" Link="Core\ConfigBuilder.cs" />
+    <Compile Include="..\Tonnel\Core\Store.cs" Link="Core\Store.cs" />
+    <Compile Include="..\Tonnel\Core\Updater.cs" Link="Core\Updater.cs" />
+    <Compile Include="..\Tonnel\Core\Platform.cs" Link="Core\Platform.cs" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,12 @@
+{
+    "version":  "0.1.0",
+    "date":  "2026-11-27",
+    "notes":  "Первая версия: пять тем, подписки из Telegram-бота, VLESS Reality и XHTTP, Hysteria, WireGuard, режим TUN, автообновление.",
+    "windows":  {
+                    "setup":  {
+                                  "url":  "https://vpn.maxsim.space/download/TonnelSetup-0.1.0.exe",
+                                  "size":  88062242,
+                                  "sha256":  "d7e64dde12343bf07894fe54ce5112f1c8723376dfb95d78e9a04dd21e6fd1e5"
+                              }
+                }
+}
