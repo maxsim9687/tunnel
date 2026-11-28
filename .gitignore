@@ -6,3 +6,4 @@ Tonnel/core/*.exe
 site/download/
 *.user
 .vs/
+publish-proxy/

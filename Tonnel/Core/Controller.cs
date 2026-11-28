@@ -140,6 +140,7 @@ public sealed class Controller
         _autoUpdate = new System.Threading.Timer(_ => _ = AutoUpdate(), null, TimeSpan.FromSeconds(8), TimeSpan.FromMinutes(10));
         _logFlush = new System.Threading.Timer(_ => FlushLogs(), null, 500, 500);
         _ = DetectCores();
+        _ = RefreshService();
         Updater.Cleanup();
         StartUpdateChecks();
     }
@@ -186,6 +187,8 @@ public sealed class Controller
             case "openCoreDir": OpenCoreDir(); break;
             case "elevate": ElevateRequested?.Invoke(); break;
             case "checkUpdate": _ = CheckUpdate(true); break;
+            case "installService": _ = ServiceAction(true); break;
+            case "removeService": _ = ServiceAction(false); break;
             case "installUpdate": _ = InstallUpdate(); break;
             case "clearError":
                 _error = null;
@@ -279,9 +282,15 @@ public sealed class Controller
                 return;
             }
             var st = State.Settings;
-            if (st.Mode == "tun" && !Platform.IsAdmin)
+            if (Platform.ProxyOnly) st.Mode = "proxy"; // Tunnel Proxy умеет только системный прокси
+            // TUN без прав администратора — через службу (её ставят один раз, как у Amnezia).
+            bool viaService = st.Mode == "tun" && !Platform.IsAdmin;
+            if (viaService && await TunServiceClient.Call(new { cmd = "status" }) == null)
             {
-                Fail("needAdmin", "Для режима TUN нужны права администратора. Перезапустите программу с ними или выберите «Системный прокси».");
+                if (TunServiceClient.Installed())
+                    Fail("serviceDown", "Служба TUN установлена, но не отвечает. Переустановите её в настройках или перезагрузите компьютер.");
+                else
+                    Fail("needService", "Для режима TUN без прав администратора нужна служба TUN. Её ставят один раз — Windows спросит разрешение.");
                 return;
             }
 
@@ -296,30 +305,59 @@ public sealed class Controller
             var secret = Guid.NewGuid().ToString("N");
             _mixedPort = st.Mode == "proxy" ? (Platform.PortFree(st.MixedPort) ? st.MixedPort : Platform.FreePort()) : 0;
 
-            await File.WriteAllTextAsync(AppPaths.Config, ConfigBuilder.Build(st, servers, clashPort, secret, _mixedPort, xrayPorts));
-            if (xrayPorts.Count > 0)
+            var singJson = ConfigBuilder.Build(st, servers, clashPort, secret, _mixedPort, xrayPorts);
+            var xrayJson = xrayPorts.Count > 0 ? ConfigBuilder.BuildXray(servers, xrayPorts) : null;
+            Log($"запуск: режим {(st.Mode == "tun" ? "TUN" : "системный прокси")}{(viaService ? " через службу" : "")}, серверов {servers.Count}" + (xrayPorts.Count > 0 ? $", через Xray {xrayPorts.Count}" : ""));
+            _viaService = viaService;
+            if (viaService)
             {
-                var xcfg = Path.Combine(AppPaths.Work, "xray.json");
-                await File.WriteAllTextAsync(xcfg, ConfigBuilder.BuildXray(servers, xrayPorts));
-                _xray.Start(xrayExe!, new[] { "run", "-c", xcfg }, AppPaths.Work);
+                _svcLogFrom = (await TunServiceClient.Call(new { cmd = "logs", from = int.MaxValue }))?.GetProperty("next").GetInt32() ?? 0;
+                var r = await TunServiceClient.Call(new { cmd = "start", sing = singJson, xray = xrayJson }, 10000);
+                if (r is not { } ok0 || !ok0.GetProperty("ok").GetBoolean())
+                {
+                    var why = r is { } e && e.TryGetProperty("error", out var er) ? er.GetString() : "служба не ответила";
+                    StopCores();
+                    Fail("coreExit", "Служба TUN не смогла подключиться: " + why);
+                    return;
+                }
             }
-            Log($"запуск: режим {(st.Mode == "tun" ? "TUN" : "системный прокси")}, серверов {servers.Count}" + (xrayPorts.Count > 0 ? $", через Xray {xrayPorts.Count}" : ""));
-            _sing.Start(singExe, new[] { "run", "-c", AppPaths.Config, "-D", AppPaths.Work }, AppPaths.Work);
+            else
+            {
+                await File.WriteAllTextAsync(AppPaths.Config, singJson);
+                if (xrayJson != null)
+                {
+                    var xcfg = Path.Combine(AppPaths.Work, "xray.json");
+                    await File.WriteAllTextAsync(xcfg, xrayJson);
+                    _xray.Start(xrayExe!, new[] { "run", "-c", xcfg }, AppPaths.Work);
+                }
+                _sing.Start(singExe, new[] { "run", "-c", AppPaths.Config, "-D", AppPaths.Work }, AppPaths.Work);
+            }
 
             _api?.Dispose();
             _api = new ClashApi(clashPort, secret);
             // Первый запуск качает списки «РФ напрямую», поэтому ждём подольше.
             var deadline = DateTime.UtcNow.AddSeconds(30);
             bool ok = false;
-            while (DateTime.UtcNow < deadline)
+            string? svcErr = null;
+            for (int n = 0; DateTime.UtcNow < deadline; n++)
             {
-                if (!_sing.Running) break;
+                if (viaService)
+                {
+                    if (n % 4 == 0 && await TunServiceClient.Call(new { cmd = "status" }) is { } s0 && !s0.GetProperty("running").GetBoolean())
+                    {
+                        svcErr = s0.TryGetProperty("lastError", out var le) ? le.GetString() : null;
+                        break;
+                    }
+                }
+                else if (!_sing.Running) break;
                 if (await _api.Alive()) { ok = true; break; }
                 await Task.Delay(300);
             }
             if (!ok)
             {
-                var err = _sing.LastError ?? (_sing.Running ? "ядро не ответило за 30 секунд" : "ядро сразу завершилось");
+                await PullServiceLogs();
+                var err = viaService ? svcErr ?? "ядро не ответило за 30 секунд"
+                    : _sing.LastError ?? (_sing.Running ? "ядро не ответило за 30 секунд" : "ядро сразу завершилось");
                 StopCores();
                 Fail("coreExit", "Не удалось подключиться: " + Short(err));
                 return;
@@ -384,8 +422,26 @@ public sealed class Controller
         _autoNow = null;
     }
 
+    bool _viaService;
+    int _svcLogFrom;
+
+    /// <summary>Журнал службы — в общий журнал программы (тема «Терминал» его показывает).</summary>
+    async Task PullServiceLogs()
+    {
+        if (!_viaService) return;
+        if (await TunServiceClient.Call(new { cmd = "logs", from = _svcLogFrom }) is not { } r) return;
+        foreach (var l in r.GetProperty("lines").EnumerateArray()) Log("служба: " + l.GetString());
+        _svcLogFrom = r.GetProperty("next").GetInt32();
+    }
+
     void StopCores()
     {
+        if (_viaService)
+        {
+            // Блокирующий вызов из потока окна не должен ждать сам себя — уходим в пул потоков.
+            try { Task.Run(() => TunServiceClient.Call(new { cmd = "stop" })).Wait(4000); } catch { }
+            _viaService = false;
+        }
         _sing.Stop();
         _xray.Stop();
         _api?.Dispose();
@@ -394,6 +450,34 @@ public sealed class Controller
 
     async Task OnCoreDied(string name, string? lastError) =>
         await Recover($"ядро {name} неожиданно завершилось" + (lastError != null ? ": " + Short(lastError) : ""));
+
+    // ---------- служба TUN ----------
+
+    bool _svcInstalled, _svcBusy;
+    string? _svcVersion;
+
+    async Task RefreshService()
+    {
+        if (Platform.ProxyOnly) return;
+        _svcInstalled = TunServiceClient.Installed();
+        _svcVersion = _svcInstalled && await TunServiceClient.Call(new { cmd = "status" }) is { } s ? s.GetProperty("version").GetString() : null;
+        PushState();
+    }
+
+    async Task ServiceAction(bool install)
+    {
+        if (Platform.ProxyOnly || _svcBusy) return;
+        if (!install && _viaService && IsActive) await Disconnect();
+        _svcBusy = true;
+        PushState();
+        int rc = await Platform.RunElevatedAndWait(install ? "--install-service" : "--uninstall-service");
+        _svcBusy = false;
+        await RefreshService();
+        if (rc == -1) { Toast("Windows не дал разрешение — служба не " + (install ? "установлена." : "удалена."), "error"); return; }
+        if (rc != 0) { Toast("Не получилось " + (install ? "установить" : "удалить") + " службу. Подробности в журнале программы.", "error"); return; }
+        Toast(install ? "Служба TUN установлена: режим TUN работает без прав администратора." : "Служба TUN удалена.", "ok");
+        if (install && _error != null && _status == "error") { _error = null; _status = "off"; await Connect(); }
+    }
 
     // ---------- самовосстановление ----------
 
@@ -479,6 +563,7 @@ public sealed class Controller
     async Task SetMode(string? mode)
     {
         if (mode is not ("tun" or "proxy")) return;
+        if (Platform.ProxyOnly && mode == "tun") { Toast("Tunnel Proxy работает только как системный прокси. Для TUN скачайте обычную версию Tunnel."); return; }
         State.Settings.Mode = mode;
         Store.Save(State);
         if (IsActive && _runMode != mode) { await Disconnect(); await Connect(); }
@@ -730,6 +815,15 @@ public sealed class Controller
             while (!cts.IsCancellationRequested)
             {
                 try { await Task.Delay(1000, cts.Token); } catch { break; }
+                if (_viaService && n % 2 == 0)
+                {
+                    await PullServiceLogs();
+                    if (n % 4 == 0 && await TunServiceClient.Call(new { cmd = "status" }) is { } ss && !ss.GetProperty("running").GetBoolean() && !cts.IsCancellationRequested)
+                    {
+                        _ = Recover("служба: ядро остановилось" + (ss.TryGetProperty("lastError", out var le) && le.GetString() is { } e ? ": " + Short(e) : ""));
+                        break;
+                    }
+                }
                 if (await api.Totals() is { } t) { _totUp = t.up; _totDown = t.down; dead = 0; }
                 else if (++dead >= 6 && !cts.IsCancellationRequested)
                 {
@@ -811,6 +905,8 @@ public sealed class Controller
             autoNow = _autoNow,
             cores = new { singBox = _singVer, xray = _xrayVer, singFound = CoreRunner.FindCore() != null, xrayFound },
             coreDir = Path.Combine(AppPaths.Data, "core"),
+            proxyOnly = Platform.ProxyOnly,
+            service = Platform.ProxyOnly ? null : new { installed = _svcInstalled, version = _svcVersion, busy = _svcBusy },
             app = new
             {
                 version = Updater.Current.ToString(3),

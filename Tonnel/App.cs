@@ -18,7 +18,27 @@ namespace Tonnel;
 public static class Program
 {
     [STAThread]
-    public static void Main(string[] args) => new App(args).Run();
+    public static int Main(string[] args)
+    {
+        // Служба TUN и её установка — без окна программы.
+        if (args.Contains("--service"))
+        {
+            System.ServiceProcess.ServiceBase.Run(new TunWindowsService());
+            return 0;
+        }
+        if (args.Contains("--service-console"))
+        {
+            // Та же служба, но в обычном процессе — для проверок.
+            using var host = new TunServiceHost();
+            host.Start();
+            Thread.Sleep(Timeout.Infinite);
+            return 0;
+        }
+        if (args.Contains("--install-service")) return TunServiceSetup.Install();
+        if (args.Contains("--uninstall-service")) return TunServiceSetup.Uninstall();
+        new App(args).Run();
+        return 0;
+    }
 }
 
 public sealed class App : Application

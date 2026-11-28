@@ -65,6 +65,26 @@ public static class Platform
         catch (Win32Exception) { return false; }
     }
 
+    /// <summary>Запуск себя с правами администратора и ожидание. -1 — пользователь отказался в окне UAC.</summary>
+    public static async Task<int> RunElevatedAndWait(string args)
+    {
+        try
+        {
+            using var p = Process.Start(new ProcessStartInfo(ExePath, args) { UseShellExecute = true, Verb = "runas" })!;
+            await p.WaitForExitAsync();
+            return p.ExitCode;
+        }
+        catch (Win32Exception) { return -1; }
+    }
+
+    /// <summary>Сборка Tunnel Proxy: только системный прокси.</summary>
+    public static bool ProxyOnly =>
+#if PROXY_ONLY
+        true;
+#else
+        false;
+#endif
+
     public static void OpenUrl(string url)
     {
         if (Uri.TryCreate(url, UriKind.Absolute, out var u) && (u.Scheme == "https" || u.Scheme == "http" || u.Scheme == "tg"))

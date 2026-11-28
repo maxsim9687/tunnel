@@ -25,6 +25,15 @@
     <NoWarn>$(NoWarn);WFO0003</NoWarn>
   </PropertyGroup>
 
+  <!-- Версия Tunnel Proxy: только системный прокси, без TUN и службы, права администратора не нужны.
+       Сборка: dotnet publish -p:Edition=Proxy -->
+  <PropertyGroup Condition="'$(Edition)' == 'Proxy'">
+    <DefineConstants>$(DefineConstants);PROXY_ONLY</DefineConstants>
+    <AssemblyName>TunnelProxy</AssemblyName>
+    <Product>Tunnel Proxy</Product>
+    <AssemblyTitle>Tunnel Proxy — VPN-клиент без прав администратора</AssemblyTitle>
+  </PropertyGroup>
+
   <!-- WPF и WinForms вместе: убираем неявные using, чтобы не было конфликтов имён -->
   <ItemGroup>
     <Using Remove="System.Windows.Forms" />
@@ -35,6 +44,7 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2903.40" />
+    <PackageReference Include="System.ServiceProcess.ServiceController" Version="9.0.0" />
   </ItemGroup>
 
   <ItemGroup>

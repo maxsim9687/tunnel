@@ -1,15 +1,16 @@
-﻿# Собирает готовую программу в vpn-client\publish и, если установлен Inno Setup 6, установщик в vpn-client\dist.
-#   powershell -ExecutionPolicy Bypass -File vpn-client\scripts\publish.ps1
+﻿# Собирает готовую программу и установщик (Inno Setup 6) в vpn-client\dist.
+#   powershell -ExecutionPolicy Bypass -File vpn-client\scripts\publish.ps1 -Version 0.3.0
+#   ... -Edition Proxy  — Tunnel Proxy: только системный прокси, без прав администратора
 # Программа собирается вместе со средой .NET: на компьютере пользователя ничего доустанавливать не нужно.
-param([string]$Version = '0.1.0')
+param([string]$Version = '0.1.0', [ValidateSet('', 'Proxy')][string]$Edition = '')
 $ErrorActionPreference = 'Stop'
 $root = Resolve-Path (Join-Path $PSScriptRoot '..')
-$publish = Join-Path $root 'publish'
+$publish = Join-Path $root $(if ($Edition -eq 'Proxy') { 'publish-proxy' } else { 'publish' })
 $arch = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'win-arm64' } else { 'win-x64' }
 
 if (Test-Path $publish) { Remove-Item $publish -Recurse -Force }
 dotnet publish (Join-Path $root 'Tonnel\Tonnel.csproj') -c Release -r $arch --self-contained true `
-    -p:PublishReadyToRun=true -p:Version=$Version -p:DebugType=none -o $publish
+    -p:PublishReadyToRun=true -p:Version=$Version -p:DebugType=none -p:Edition=$Edition -o $publish
 if ($LASTEXITCODE -ne 0) { throw 'Сборка не удалась' }
 
 # Ядра: из папки core рядом с проектом или из %AppData%\Tonnel\core (туда их кладёт get-cores.ps1).
@@ -24,8 +25,8 @@ foreach ($exe in 'sing-box.exe', 'xray.exe') {
 $iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe", "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe") |
     Where-Object { Test-Path $_ } | Select-Object -First 1
 if ($iscc) {
-    & $iscc "/DAppVersion=$Version" (Join-Path $root 'installer.iss')
-    Write-Host "Установщик: $(Join-Path $root 'dist\TunnelSetup.exe')"
+    & $iscc "/DAppVersion=$Version" "/DEdition=$Edition" (Join-Path $root 'installer.iss')
+    if ($LASTEXITCODE -ne 0) { throw 'Установщик не собран' }
 } else {
-    Write-Host "Inno Setup 6 не найден: готовая программа лежит в $publish (запускать Tunnel.exe)."
+    Write-Host "Inno Setup 6 не найден: готовая программа лежит в $publish."
 }

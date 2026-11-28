@@ -196,7 +196,8 @@ const H = {
     const e = S.error;
     if (!e) return '';
     let acts = '';
-    if (e.code === 'needAdmin') acts = `<button data-act="elevate">Перезапустить от администратора</button><button data-act="mode" data-mode="proxy">Системный прокси</button>`;
+    if (e.code === 'needService' || e.code === 'serviceDown') acts = `<button data-act="installService" ${(S.service || {}).busy ? 'disabled' : ''}>${e.code === 'needService' ? 'Установить службу TUN' : 'Переустановить службу'}</button><button data-act="mode" data-mode="proxy">Системный прокси</button>`;
+    else if (e.code === 'needAdmin') acts = `<button data-act="elevate">Перезапустить от администратора</button><button data-act="mode" data-mode="proxy">Системный прокси</button>`;
     else if (e.code === 'noCore') acts = `<button data-act="openCoreDir">Открыть папку ядер</button>`;
     else if (e.code === 'noServers') acts = `<button data-act="modal" data-m="subs">Добавить подписку</button>`;
     else acts = `<button data-act="toggle">Повторить</button>`;
@@ -218,12 +219,13 @@ function render() {
   const key = THEMES[S.settings.theme] ? S.settings.theme : 'glass';
   const theme = THEMES[key];
   document.body.classList.toggle('maxed', !!S.maximized);
+  document.body.classList.toggle('proxy-only', !!S.proxyOnly);
   if (lastBg !== theme.bg) { lastBg = theme.bg; post('themeBg', { bg: theme.bg }); }
 
   const main = $('#main');
   if (lastTheme !== key) {
     // Смена темы: новое окно целиком и анимация появления.
-    document.body.className = 't-' + key + (S.maximized ? ' maxed' : '');
+    document.body.className = 't-' + key + (S.maximized ? ' maxed' : '') + (S.proxyOnly ? ' proxy-only' : '');
     main.innerHTML = theme.render(S, H);
     main.classList.remove('enter');
     void main.offsetWidth;
@@ -399,7 +401,7 @@ const Modals = {
 
       <section><h3>Подключение</h3>
         <div class="seg2">
-          <button class="${st.mode === 'tun' ? 'on' : ''}" data-act="mode" data-mode="tun"><b>TUN</b><span class="hint">Весь трафик компьютера. Нужны права администратора.</span></button>
+          <button class="${st.mode === 'tun' ? 'on' : ''}" data-act="mode" data-mode="tun"><b>TUN</b><span class="hint">Весь трафик компьютера. Без прав администратора — через службу TUN.</span></button>
           <button class="${st.mode === 'proxy' ? 'on' : ''}" data-act="mode" data-mode="proxy"><b>Системный прокси</b><span class="hint">Браузеры и большинство программ. Права не нужны.</span></button>
         </div>
         ${toggle('bypassRu', 'Российские сайты напрямую', 'Сайты в зоне .ru и российские сервисы открываются без VPN.')}
@@ -414,6 +416,8 @@ const Modals = {
         ${toggle('sendHwid', 'Отправлять ID устройства', 'Нужно, если у подписки лимит устройств. Уходит анонимный хэш, без имени компьютера.')}
         <div class="btns"><button data-act="updateAll" ${S.busy ? 'disabled' : ''}>${H.icon('ref', 16)}${S.busy ? 'Обновляю…' : 'Обновить все сейчас'}</button></div>
       </section>
+
+      ${S.proxyOnly ? `<section><h3>Версия</h3><p class="hint">Это Tunnel Proxy: только системный прокси, права администратора не нужны. Режим TUN (весь трафик, игры) есть в обычной версии Tunnel на vpn.maxsim.space.</p></section>` : serviceSection()}
 
       ${updateSection()}
 
@@ -433,6 +437,20 @@ const Modals = {
       </section>`, true);
   },
 };
+
+/** Служба TUN: ставится один раз с разрешением Windows, дальше TUN работает без прав администратора. */
+function serviceSection() {
+  const s = S.service || {};
+  const status = s.busy ? 'ждём разрешения Windows…' : s.installed ? `установлена${s.version ? ', версия ' + s.version : ''}` : 'не установлена';
+  return `<section><h3>Служба TUN</h3>
+    <div class="row-set"><div>Состояние</div><div class="hint">${H.esc(status)}</div></div>
+    <p class="hint">Служба нужна, чтобы режим TUN работал без прав администратора — как у Amnezia. Windows спросит разрешение один раз, при установке.${S.isAdmin ? ' Сейчас программа запущена от администратора, поэтому TUN работает и без службы.' : ''}</p>
+    <div class="btns">
+      <button class="${s.installed ? '' : 'pri'}" data-act="installService" ${s.busy ? 'disabled' : ''}>${s.installed ? 'Переустановить службу' : 'Установить службу TUN'}</button>
+      ${s.installed ? `<button data-act="removeService" ${s.busy ? 'disabled' : ''}>Удалить службу</button>` : ''}
+    </div>
+  </section>`;
+}
 
 /** Обновление программы: раздел в настройках и плашка в углу окна. */
 function updateSection() {
@@ -493,6 +511,8 @@ const ACTS = {
   openCoreDir: () => post('openCoreDir'),
   openUrl: d => post('openUrl', { url: d.url }),
   checkUpdate: () => post('checkUpdate'),
+  installService: () => post('installService'),
+  removeService: () => post('removeService'),
   installUpdate: () => { S.ui.updLater = false; post('installUpdate'); },
   updLater: () => { S.ui.updLater = true; render(); },
   tab: d => {

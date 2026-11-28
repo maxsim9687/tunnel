@@ -51,7 +51,8 @@ public static class Updater
         if (!Version.TryParse(root.GetProperty("version").GetString()?.TrimStart('v', 'V'), out var v)) return null;
         v = new Version(v.Major, v.Minor, Math.Max(0, v.Build));
         if (v <= Current) return null;
-        var setup = root.GetProperty("windows").GetProperty("setup");
+        // У Tunnel Proxy свой установщик: обновляемся тем же изданием.
+        var setup = root.GetProperty("windows").GetProperty(Platform.ProxyOnly ? "proxySetup" : "setup");
         var url = setup.GetProperty("url").GetString() ?? "";
         // Ставим только то, что лежит на нашем сайте и по https.
         if (!Uri.TryCreate(url, UriKind.Absolute, out var u) || u.Scheme != "https" || !u.Host.Equals(Host, StringComparison.OrdinalIgnoreCase))

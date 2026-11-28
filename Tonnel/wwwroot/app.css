@@ -184,3 +184,7 @@ button:active:not(:disabled):not(.pin) { transform: scale(.97); }
 .md .sub-h { display: flex; align-items: center; gap: 10px; justify-content: space-between; }
 .md .badge { font-size: 11.5px; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: var(--m-acc); color: var(--m-acc-fg); white-space: nowrap; }
 .md .sub-a .use { background: var(--m-acc) !important; color: var(--m-acc-fg) !important; border-color: var(--m-acc) !important; }
+
+/* Tunnel Proxy: режима TUN нет */
+body.proxy-only [data-mode="tun"] { display: none !important; }
+
