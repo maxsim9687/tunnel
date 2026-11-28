@@ -49,6 +49,10 @@ h1 { font: 700 clamp(40px, 6vw, 64px)/1.02 var(--disp); letter-spacing: -.03em; 
 .dl small { display: block; font: 500 13px var(--ui); opacity: .75; }
 .meta { margin-top: 16px; color: var(--mut); font-size: 14px; font-variant-numeric: tabular-nums; }
 .meta b { color: var(--fg); font-weight: 600; }
+.alt { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+.alt a { display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border-radius: 12px; background: var(--bg2); border: 1px solid var(--line); color: var(--fg); text-decoration: none; font-size: 14px; transition: border-color .15s, transform .15s; }
+.alt a:hover { border-color: var(--acc); transform: translateY(-1px); color: var(--fg); }
+.alt span { color: var(--mut); font-size: 12.5px; }
 
 .shot { position: relative; border-radius: 14px; overflow: hidden; border: 1px solid rgba(255, 255, 255, .1);
   box-shadow: 0 40px 90px -30px rgba(0, 0, 0, .8), 0 0 0 8px rgba(255, 255, 255, .03); aspect-ratio: 799 / 508; background: var(--bg2); max-width: 100%; }
@@ -106,12 +110,16 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 12px 24px; justify-content: 
   <div>
     <div class="eyebrow">VPN-клиент для Windows</div>
     <h1>Tunnel</h1>
-    <p class="lead">Вставьте ссылку на подписку из Telegram-бота и нажмите одну кнопку. Работает с VLESS Reality, XHTTP, Hysteria, WireGuard и другими протоколами.</p>
+    <p class="lead">Для Windows, Android и Android TV. Вставьте ссылку на подписку из Telegram-бота и нажмите одну кнопку. Работает с VLESS Reality, XHTTP, Hysteria, WireGuard и другими протоколами.</p>
     <a class="dl" id="dl" href="/download/TunnelSetup.exe">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M6 11l6 6 6-6M4 21h16"/></svg>
       <span>Скачать для Windows<small id="dlmeta">Windows 10 и 11, 64 бит</small></span>
     </a>
     <div class="meta" id="meta">Версия <b id="ver">—</b> · <span id="size">—</span> · <span id="date">—</span></div>
+    <div class="alt">
+      <a href="/download/Tunnel.apk" id="dl-apk"><b>Android и Android TV</b><span id="apk-meta">APK · телефоны, планшеты, приставки</span></a>
+      <a href="/download/TunnelProxySetup.exe" id="dl-proxy"><b>Tunnel Proxy для Windows</b><span id="proxy-meta">без прав администратора, только системный прокси</span></a>
+    </div>
   </div>
   <div>
     <div class="shot" id="shot">
@@ -169,8 +177,12 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 12px 24px; justify-content: 
   <h2>Вопросы</h2>
   <details><summary>Windows пишет «Система Windows защитила ваш компьютер»</summary>
     <p>Так SmartScreen реагирует на новые программы без платной цифровой подписи. Нажмите «Подробнее», затем «Выполнить в любом случае». Установщик скачивается только с этого сайта по HTTPS.</p></details>
-  <details><summary>Зачем режиму TUN права администратора</summary>
-    <p>TUN создаёт в Windows виртуальный сетевой адаптер, а это разрешено только администратору. Программа сама предложит перезапуститься с правами. Если не хочется — выберите «Системный прокси», ему права не нужны.</p></details>
+  <details><summary>Как работает TUN без прав администратора</summary>
+    <p>Режим TUN создаёт в Windows виртуальный сетевой адаптер — это может только система. Поэтому Tunnel один раз, с вашего разрешения, ставит службу «Tunnel VPN — служба TUN» (как Amnezia и Happ). Дальше программа работает от обычного пользователя, а туннель держит служба. Поставить, переустановить или удалить её можно в настройках.</p></details>
+  <details><summary>Чем Tunnel Proxy отличается от Tunnel</summary>
+    <p>Tunnel Proxy вообще не просит прав администратора и ничего не ставит в систему: он работает только как системный прокси — для браузеров и большинства программ. Игры и программы, которые не смотрят на системный прокси, через него не пойдут — для них нужен обычный Tunnel с режимом TUN.</p></details>
+  <details><summary>Android и Android TV</summary>
+    <p>Одно приложение для телефонов, планшетов и телевизоров: те же пять тем, несколько подписок, автообновление. На телевизоре всё управляется пультом. Установите APK с этого сайта: Android попросит разрешить установку из браузера, а при первом подключении — разрешить VPN.</p></details>
   <details><summary>Какие подписки подходят</summary>
     <p>Любые https-ссылки из ботов и панелей (Marzban, 3x-ui, Remnawave и другие): список ключей, JSON Xray или JSON sing-box. Можно вставить и отдельные ключи <code>vless://</code>, <code>hysteria2://</code>, <code>wireguard://</code> или файл WireGuard целиком.</p></details>
   <details><summary>Что с AmneziaWG</summary>
@@ -200,6 +212,10 @@ fetch('/version.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).
     document.getElementById('size').textContent = Math.round(s.size / 1048576) + ' МБ';
     document.getElementById('dl').href = new URL(s.url).pathname;
   }
+  const p = v.windows && v.windows.proxySetup;
+  if (p) { document.getElementById('dl-proxy').href = new URL(p.url).pathname; document.getElementById('proxy-meta').textContent = 'без прав администратора · ' + Math.round(p.size / 1048576) + ' МБ'; }
+  const a = v.android && v.android.apk;
+  if (a) { document.getElementById('dl-apk').href = new URL(a.url).pathname; document.getElementById('apk-meta').textContent = 'APK · телефоны и Android TV · ' + Math.round(a.size / 1048576) + ' МБ'; }
   if (v.date) document.getElementById('date').textContent = new Date(v.date).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' });
   document.getElementById('foot-ver').textContent = 'Версия ' + v.version;
 }).catch(() => {});

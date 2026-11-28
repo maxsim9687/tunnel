@@ -1,12 +1,24 @@
 {
-    "version":  "0.2.0",
-    "date":  "2026-11-27",
-    "notes":  "Новое имя — Tunnel. Несколько подписок: у каждой свои серверы, трафик и срок, переключение в любой теме. Исправлен таймер.",
+    "version":  "0.3.0",
+    "date":  "2026-11-28",
+    "notes":  "Android и Android TV. Служба TUN: режим TUN без прав администратора. Новая версия Tunnel Proxy — только системный прокси.",
     "windows":  {
                     "setup":  {
-                                  "url":  "https://vpn.maxsim.space/download/TunnelSetup-0.2.0.exe",
-                                  "size":  88073865,
-                                  "sha256":  "e8708b2163963c9dbecd447c1a1c1fb9a8c027170f09a272cc755333a1be8a3b"
-                              }
+                                  "url":  "https://vpn.maxsim.space/download/TunnelSetup-0.3.0.exe",
+                                  "size":  88144014,
+                                  "sha256":  "2686b829ed18bc749f7963fdc935d9340c7ec55d90ce2982a2628ba3cb2f1174"
+                              },
+                    "proxySetup":  {
+                                       "url":  "https://vpn.maxsim.space/download/TunnelProxySetup-0.3.0.exe",
+                                       "size":  88144845,
+                                       "sha256":  "bb7a5bf0e12de455909567eb01aa6044ec984f0e141882ec6b00fb7d14cbd9f9"
+                                   }
+                },
+    "android":  {
+                    "apk":  {
+                                "url":  "https://vpn.maxsim.space/download/Tunnel-0.3.0.apk",
+                                "size":  137126190,
+                                "sha256":  "09dbf04d6eeffd8be87d1ae129572977ebf352d004389211b8b4895da731adaa"
+                            }
                 }
 }

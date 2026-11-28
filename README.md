@@ -11,6 +11,12 @@
 |---|---|---|---|
 | ![](site/assets/shot-route.jpg) | ![](site/assets/shot-oled.jpg) | ![](site/assets/shot-terminal.jpg) | ![](site/assets/shot-tiles.jpg) |
 
+## Версии
+
+- **Tunnel для Windows** — TUN (весь трафик) и системный прокси. TUN без прав администратора — через службу «Tunnel VPN — служба TUN», которая ставится один раз (как у Amnezia и Happ).
+- **Tunnel Proxy для Windows** — только системный прокси, права администратора не нужны совсем, ничего не ставит в систему (`-p:Edition=Proxy`).
+- **Tunnel для Android и Android TV** (`android/`) — VPN через `VpnService`, те же пять тем, управление пультом на ТВ. Ядро sing-box встроено (libbox), поэтому эта часть — GPL-3.0 (см. `android/LICENSE`).
+
 ## Возможности
 
 - **Протоколы:** VLESS (Reality, TLS, WS, gRPC, HTTPUpgrade, XHTTP), VMess, Trojan, Shadowsocks (вкл. 2022), Hysteria, Hysteria2, TUIC, WireGuard (ссылка или файл `.conf`), SOCKS5, AnyTLS. AmneziaWG распознаётся, но его маскировку понимает только клиент Amnezia.
@@ -28,6 +34,10 @@
 - **`Tonnel/Core`** — разбор ссылок (`LinkParser`), подписки (`Subscriptions`), конфиги ядер (`ConfigBuilder`), запуск ядер (`CoreRunner`), управление работающим ядром (`ClashApi`), системный прокси и автозапуск (`Platform`), обновления (`Updater`).
 - **`Tonnel.Check`** — проверки разбора ссылок, загрузки подписки по HTTP и конфигов самими ядрами.
 - **`site`** — страница скачивания https://vpn.maxsim.space/.
+
+## Служба TUN (Windows)
+
+Окно программы работает от обычного пользователя и шлёт команды службе по каналу `\\.\pipe\Tunnel.Service` (только для пользователя за компьютером). Служба лежит в `Program Files\Tunnel Service`, работает в `ProgramData\TunnelService` (доступ только системе и администраторам) и проверяет присланные настройки ядер (`ConfigGuard`): убирает всё, что указывает на файлы, и разрешает входы и управление только на `127.0.0.1`.
 
 ## Сборка
 
@@ -49,6 +59,8 @@ powershell -ExecutionPolicy Bypass -File scripts\publish.ps1
 # Выпуск для сайта: установщик в site\download и site\version.json
 powershell -ExecutionPolicy Bypass -File scripts\release.ps1 -Version 0.2.0 -Notes "Что нового"
 ```
+
+Android собирает GitHub Actions (`.github/workflows/android.yml`): libbox из исходников sing-box, Xray из официальных релизов с проверкой контрольных сумм.
 
 Посмотреть интерфейс без программы: `scripts\serve-ui.ps1`, затем http://localhost:5178 (подставляются примерные данные).
 
