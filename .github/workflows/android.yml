@@ -1,0 +1,127 @@
+name: Android
+
+# Сборка Android-версии (телефоны, планшеты, Android TV).
+# Ядро sing-box (libbox.aar) собирается из исходников sing-box, Xray берётся из официальных релизов.
+on:
+  push:
+    branches: [main]
+    paths: ["android/**", "Tonnel/wwwroot/**", ".github/workflows/android.yml"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Версия приложения"
+        default: "0.3.0"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  SING_BOX_TAG: v1.14.5
+  XRAY_TAG: v26.11.9
+  TUNNEL_VERSION: ${{ github.event.inputs.version || '0.3.0' }}
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Кэш ядра sing-box
+        id: libbox
+        uses: actions/cache@v4
+        with:
+          path: android/app/libs/libbox.aar
+          key: libbox-${{ env.SING_BOX_TAG }}-v2
+
+      - name: Исходники sing-box
+        if: steps.libbox.outputs.cache-hit != 'true'
+        run: git clone --depth 1 --branch "$SING_BOX_TAG" https://github.com/SagerNet/sing-box.git "$RUNNER_TEMP/sb"
+
+      - uses: actions/setup-go@v5
+        if: steps.libbox.outputs.cache-hit != 'true'
+        with:
+          go-version-file: ${{ runner.temp }}/sb/go.mod
+          cache: false
+
+      - name: Сборка libbox.aar
+        if: steps.libbox.outputs.cache-hit != 'true'
+        working-directory: ${{ runner.temp }}/sb
+        run: |
+          make lib_install
+          export ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME"
+          export PATH="$PATH:$(go env GOPATH)/bin"
+          VERSION="${SING_BOX_TAG#v}"
+          gomobile bind -v -o libbox.aar -target android -androidapi 24 \
+            -javapkg=io.nekohasekai -libname=box -trimpath -buildvcs=false \
+            -ldflags "-X github.com/sagernet/sing-box/constant.Version=$VERSION -s -w -buildid= -checklinkname=0" \
+            -tags "with_gvisor,with_quic,with_wireguard,with_utls,with_clash_api,badlinkname,tfogo_checklinkname0" \
+            ./experimental/libbox
+          mkdir -p "$GITHUB_WORKSPACE/android/app/libs"
+          cp libbox.aar "$GITHUB_WORKSPACE/android/app/libs/"
+
+      - name: Xray для всех процессоров
+        run: |
+          set -e
+          base="https://github.com/XTLS/Xray-core/releases/download/$XRAY_TAG"
+          for pair in "arm64-v8a:Xray-android-arm64-v8a.zip" "armeabi-v7a:Xray-linux-arm32-v7a.zip" "x86_64:Xray-linux-64.zip" "x86:Xray-linux-32.zip"; do
+            abi="${pair%%:*}"; zip="${pair#*:}"
+            curl -fsSL -o "$RUNNER_TEMP/$zip" "$base/$zip"
+            curl -fsSL -o "$RUNNER_TEMP/$zip.dgst" "$base/$zip.dgst"
+            want=$(grep 'SHA2-256' "$RUNNER_TEMP/$zip.dgst" | awk -F'= ' '{print $2}' | tr -d '[:space:]')
+            got=$(sha256sum "$RUNNER_TEMP/$zip" | cut -d' ' -f1)
+            [ "$want" = "$got" ] || { echo "контрольная сумма $zip не совпала"; exit 1; }
+            mkdir -p "android/app/src/main/jniLibs/$abi"
+            unzip -o -j "$RUNNER_TEMP/$zip" xray -d "$RUNNER_TEMP/x-$abi"
+            cp "$RUNNER_TEMP/x-$abi/xray" "android/app/src/main/jniLibs/$abi/libxray.so"
+          done
+
+      - name: Ключ подписи
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            printf '%s' "$KEYSTORE_B64" | tr -d '\r\n ' | base64 -d > "$RUNNER_TEMP/release.jks"
+            PASS=$(printf '%s' "$KEYSTORE_PASSWORD" | tr -d '\r\n')
+          else
+            # Первый запуск: создаём ключ и отдаём отдельным артефактом — его надо сохранить в секретах,
+            # иначе следующие версии не установятся поверх (у APK должна быть одна подпись).
+            PASS=$(openssl rand -hex 16)
+            keytool -genkeypair -keystore "$RUNNER_TEMP/release.jks" -alias tunnel -keyalg RSA -keysize 4096 -validity 10000 \
+              -storepass "$PASS" -keypass "$PASS" -dname "CN=Tunnel, O=maxsim.space, C=RU"
+            mkdir -p keystore && cp "$RUNNER_TEMP/release.jks" keystore/ && echo "$PASS" > keystore/password.txt
+          fi
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+          echo "ANDROID_KEYSTORE_PASSWORD=$PASS" >> "$GITHUB_ENV"
+          echo "ANDROID_KEY_ALIAS=tunnel" >> "$GITHUB_ENV"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+
+      - name: Сборка APK
+        working-directory: android
+        run: gradle assembleRelease --no-daemon --stacktrace
+
+      - run: mkdir -p dist && cp android/app/build/outputs/apk/release/app-release.apk "dist/Tunnel-$TUNNEL_VERSION.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: dist/*.apk
+
+      - uses: actions/upload-artifact@v4
+        if: hashFiles('keystore/release.jks') != ''
+        with:
+          name: android-keystore
+          path: keystore/
+          retention-days: 3

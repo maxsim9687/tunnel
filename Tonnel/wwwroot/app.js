@@ -196,7 +196,8 @@ const H = {
     const e = S.error;
     if (!e) return '';
     let acts = '';
-    if (e.code === 'needService' || e.code === 'serviceDown') acts = `<button data-act="installService" ${(S.service || {}).busy ? 'disabled' : ''}>${e.code === 'needService' ? 'Установить службу TUN' : 'Переустановить службу'}</button><button data-act="mode" data-mode="proxy">Системный прокси</button>`;
+    if (e.code === 'needVpn') acts = `<button data-act="toggle">Подключить</button>`;
+    else if (e.code === 'needService' || e.code === 'serviceDown') acts = `<button data-act="installService" ${(S.service || {}).busy ? 'disabled' : ''}>${e.code === 'needService' ? 'Установить службу TUN' : 'Переустановить службу'}</button><button data-act="mode" data-mode="proxy">Системный прокси</button>`;
     else if (e.code === 'needAdmin') acts = `<button data-act="elevate">Перезапустить от администратора</button><button data-act="mode" data-mode="proxy">Системный прокси</button>`;
     else if (e.code === 'noCore') acts = `<button data-act="openCoreDir">Открыть папку ядер</button>`;
     else if (e.code === 'noServers') acts = `<button data-act="modal" data-m="subs">Добавить подписку</button>`;
@@ -220,12 +221,14 @@ function render() {
   const theme = THEMES[key];
   document.body.classList.toggle('maxed', !!S.maximized);
   document.body.classList.toggle('proxy-only', !!S.proxyOnly);
+  document.body.classList.toggle('tv', !!S.tv);
+  if (S.platform) document.body.classList.add('p-' + S.platform);
   if (lastBg !== theme.bg) { lastBg = theme.bg; post('themeBg', { bg: theme.bg }); }
 
   const main = $('#main');
   if (lastTheme !== key) {
     // Смена темы: новое окно целиком и анимация появления.
-    document.body.className = 't-' + key + (S.maximized ? ' maxed' : '') + (S.proxyOnly ? ' proxy-only' : '');
+    document.body.className = 't-' + key + (S.maximized ? ' maxed' : '') + (S.proxyOnly ? ' proxy-only' : '') + (S.platform ? ' p-' + S.platform : '') + (S.tv ? ' tv' : '');
     main.innerHTML = theme.render(S, H);
     main.classList.remove('enter');
     void main.offsetWidth;
@@ -401,7 +404,7 @@ const Modals = {
 
       <section><h3>Подключение</h3>
         <div class="seg2">
-          <button class="${st.mode === 'tun' ? 'on' : ''}" data-act="mode" data-mode="tun"><b>TUN</b><span class="hint">Весь трафик компьютера. Без прав администратора — через службу TUN.</span></button>
+          <button class="${st.mode === 'tun' ? 'on' : ''}" data-act="mode" data-mode="tun"><b>TUN</b><span class="hint">${S.platform === 'android' ? 'VPN для всего устройства: все приложения и игры.' : 'Весь трафик компьютера. Без прав администратора — через службу TUN.'}</span></button>
           <button class="${st.mode === 'proxy' ? 'on' : ''}" data-act="mode" data-mode="proxy"><b>Системный прокси</b><span class="hint">Браузеры и большинство программ. Права не нужны.</span></button>
         </div>
         ${toggle('bypassRu', 'Российские сайты напрямую', 'Сайты в зоне .ru и российские сервисы открываются без VPN.')}
@@ -417,24 +420,27 @@ const Modals = {
         <div class="btns"><button data-act="updateAll" ${S.busy ? 'disabled' : ''}>${H.icon('ref', 16)}${S.busy ? 'Обновляю…' : 'Обновить все сейчас'}</button></div>
       </section>
 
-      ${S.proxyOnly ? `<section><h3>Версия</h3><p class="hint">Это Tunnel Proxy: только системный прокси, права администратора не нужны. Режим TUN (весь трафик, игры) есть в обычной версии Tunnel на vpn.maxsim.space.</p></section>` : serviceSection()}
+      ${S.platform === 'android' ? '' : S.proxyOnly ? `<section><h3>Версия</h3><p class="hint">Это Tunnel Proxy: только системный прокси, права администратора не нужны. Режим TUN (весь трафик, игры) есть в обычной версии Tunnel на vpn.maxsim.space.</p></section>` : serviceSection()}
 
       ${updateSection()}
 
-      <section><h3>Программа</h3>
+      ${S.platform === 'android' ? '' : `<section><h3>Программа</h3>
         ${toggle('autoStart', 'Запускать вместе с Windows')}
         ${toggle('closeToTray', 'Сворачивать в трей при закрытии окна')}
         <div class="btns"><button data-act="win" data-a="quit">Выйти из программы</button></div>
-      </section>
+      </section>`}
 
-      <section><h3>Ядра</h3>
+      ${S.platform === 'android' ? `<section><h3>Ядро</h3>
+        <div class="row-set"><div>sing-box</div><div class="hint">${H.esc(c.singBox || '')}</div></div>
+        <div class="row-set"><div>Xray (для XHTTP)</div><div class="hint">${c.xrayFound ? 'есть' : 'нет для этого устройства'}</div></div>
+      </section>` : `<section><h3>Ядра</h3>
         <div class="row-set"><div>sing-box</div><div class="hint">${c.singFound ? H.esc(c.singBox || 'найдено') : 'не найдено'}</div></div>
         <div class="row-set"><div>Xray (для XHTTP)</div><div class="hint">${c.xrayFound ? H.esc(c.xray || 'найдено') : 'не найдено'}</div></div>
         <div class="row-set"><div>Права администратора</div><div class="hint">${S.isAdmin ? 'есть' : 'нет'}</div></div>
         <div class="btns"><button data-act="openCoreDir">${H.icon('folder', 16)}Открыть папку ядер</button>
         ${S.isAdmin ? '' : '<button data-act="elevate">Перезапустить от администратора</button>'}</div>
         <p class="hint">Папка ядер: ${H.esc(S.coreDir)}. Туда нужно положить sing-box.exe и xray.exe (скрипт scripts\\get-cores.ps1 скачает их сам).</p>
-      </section>`, true);
+      </section>`}`, true);
   },
 };
 

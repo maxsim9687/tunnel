@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tunnel</title>
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="themes.css">
+<link rel="stylesheet" href="android.css">
+</head>
+<body class="t-glass p-android">
+<div id="main"></div>
+<div id="upd"></div>
+<div id="modal"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<!-- android.js — мост к Kotlin (как window.chrome.webview в Windows) и управление с пульта ТВ -->
+<script src="android.js"></script>
+<script src="flags.js"></script>
+<script src="themes.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
