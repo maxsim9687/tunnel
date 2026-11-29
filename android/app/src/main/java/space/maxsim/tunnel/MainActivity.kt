@@ -95,6 +95,14 @@ class MainActivity : Activity() {
         c.onThemeBg = { hex -> runOnUiThread { runCatching { Color.parseColor(hex) }.getOrNull()?.let { col -> web.setBackgroundColor(col); rootView?.setBackgroundColor(col); window.statusBarColor = col; window.navigationBarColor = col } } }
     }
 
+    override fun onResume() {
+        super.onResume()
+        // Пульт сразу управляет страницей, а не «рамкой» WebView.
+        web.requestFocus()
+        // Вернулись из настроек с разрешением на установку — обновление продолжается само.
+        controller.onResume()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handleIntent(intent)

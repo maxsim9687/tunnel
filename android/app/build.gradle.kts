@@ -4,8 +4,8 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
-// Версия приходит из выпуска (TUNNEL_VERSION=0.3.0), номер сборки — из CI.
-val appVersion = System.getenv("TUNNEL_VERSION") ?: "0.3.0"
+// Версия приходит из выпуска (TUNNEL_VERSION=0.3.1), номер сборки — из CI.
+val appVersion = System.getenv("TUNNEL_VERSION") ?: "0.3.1"
 val parts = appVersion.split(".").map { it.toIntOrNull() ?: 0 } + listOf(0, 0, 0)
 val appVersionCode = parts[0] * 10000 + parts[1] * 100 + parts[2]
 

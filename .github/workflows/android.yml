@@ -22,7 +22,7 @@ concurrency:
 env:
   SING_BOX_TAG: v1.14.5
   XRAY_TAG: v26.11.9
-  TUNNEL_VERSION: ${{ github.event.inputs.version || '0.3.0' }}
+  TUNNEL_VERSION: ${{ github.event.inputs.version || '0.3.1' }}
 
 jobs:
   apk:

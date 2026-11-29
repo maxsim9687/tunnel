@@ -489,13 +489,38 @@ class Controller(private val ctx: Context, @Volatile var post: (String) -> Unit)
         } finally { updChecking = false; pushState() }
     }
 
+    /** Скачанный и проверенный APK, который ждёт разрешения на установку (на ТВ его дают в настройках). */
+    private var readyApk: File? = null
+
+    private fun sha256(f: File): String {
+        val md = MessageDigest.getInstance("SHA-256")
+        f.inputStream().use { i -> val b = ByteArray(1 shl 17); while (true) { val n = i.read(b); if (n < 0) break; md.update(b, 0, n) } }
+        return md.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    /** Экран вернулся (например, из настроек разрешений) — если APK ждёт и разрешение уже есть, ставим сразу. */
+    fun onResume() {
+        val f = readyApk ?: return
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || ctx.packageManager.canRequestPackageInstalls()) { readyApk = null; launchInstaller(f) }
+    }
+
+    private fun launchInstaller(file: File) {
+        val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", file)
+        ctx.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
     private suspend fun installUpdate() {
         val u = update ?: return
         if (updProgress != null) return
+        val dir = File(ctx.cacheDir, "updates").apply { mkdirs() }
+        val file = File(dir, "Tunnel-${u.getString("version")}.apk")
+        val want = u.optString("sha256")
+        // Уже скачан и цел — не качаем 130 МБ заново (например, после выдачи разрешения на ТВ).
+        if (file.exists() && want.isNotEmpty() && sha256(file) == want) { askInstall(file); return }
+        dir.listFiles()?.forEach { if (it != file) it.delete() }
         updProgress = 0.0; pushState()
         try {
-            val dir = File(ctx.cacheDir, "updates").apply { mkdirs() }
-            val file = File(dir, "Tunnel-${u.getString("version")}.apk")
             val c = URL(u.getString("url")).openConnection() as HttpURLConnection
             val total = c.contentLengthLong.takeIf { it > 0 } ?: u.optLong("size")
             val md = MessageDigest.getInstance("SHA-256")
@@ -510,21 +535,40 @@ class Controller(private val ctx: Context, @Volatile var post: (String) -> Unit)
                 }
             } }
             val hash = md.digest().joinToString("") { "%02x".format(it) }
-            val want = u.optString("sha256")
             if (want.isNotEmpty() && hash != want) { file.delete(); throw IllegalStateException("Контрольная сумма обновления не совпала — установка отменена.") }
             updProgress = null; pushState()
-            // Установку APK подтверждает пользователь — так устроен Android.
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !ctx.packageManager.canRequestPackageInstalls()) {
-                toast("Разрешите Tunnel устанавливать обновления и нажмите «Обновить» ещё раз.")
-                ctx.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${ctx.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                return
-            }
-            val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", file)
-            ctx.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
-                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK))
+            askInstall(file)
         } catch (e: Exception) {
             updProgress = null; updError = e.message
             toast("Обновление не удалось: ${e.message}", "error"); pushState()
+        }
+    }
+
+    /**
+     * Установку APK подтверждает пользователь — так устроен Android. Если Tunnel ещё не разрешено
+     * ставить приложения, открываем это разрешение; на многих ТВ такого экрана нет — тогда общий
+     * экран настроек безопасности или сразу установщик (старые ТВ спросят сами).
+     */
+    private fun askInstall(file: File) {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !ctx.packageManager.canRequestPackageInstalls()) {
+                readyApk = file
+                val pkg = Uri.parse("package:${ctx.packageName}")
+                val tries = listOf(
+                    Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, pkg),
+                    Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES),
+                    Intent(android.provider.Settings.ACTION_SECURITY_SETTINGS),
+                )
+                val opened = tries.any { i -> runCatching { ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess }
+                toast(if (opened) "Разрешите Tunnel устанавливать приложения и вернитесь «Назад» — обновление поставится само."
+                      else "Разрешите Tunnel устанавливать приложения: Настройки → Приложения → Специальный доступ → Неизвестные приложения. Потом нажмите «Обновить».")
+                if (!opened) runCatching { launchInstaller(file) }
+                return
+            }
+            readyApk = null
+            launchInstaller(file)
+        } catch (e: Exception) {
+            toast("Не удалось открыть установку: ${e.message}", "error")
         }
     }
 
